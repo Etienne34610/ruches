@@ -1,0 +1,286 @@
+// Les écrans de l'application.
+import * as db from './db.js';
+import * as M from './model.js';
+import * as S from './sync.js';
+import * as V from './voice.js';
+import { h, toast, bouton, lien, choix, compteur, saisie, liste, reduirePhoto, table } from './ui.js';
+
+export const brouillons = {};   // saisies en cours, remplies au doigt ou à la voix
+export const aller = x => { if (location.hash === x) dispatchEvent(new Event('hashchange')); else location.hash = x; };
+const optRuches = (inactives = false) => M.ruches().filter(r => inactives || M.estActive(r)).map(r => [r.id, `Ruche ${r.numero} · ${M.rucher(r.rucherId)}`]);
+const optRuchers = () => db.liste('rucher').sort((a, b) => a.nom.localeCompare(b.nom)).map(r => [r.id, r.nom]);
+const titre = t => h('h1', {}, t);
+const carte = (...c) => h('section', { class: 'carte' }, ...c);
+
+export function brouillon(nom, rucheId, defauts = {}) {
+  let b = brouillons[nom];
+  if (!b || (rucheId && b.rucheId && b.rucheId !== rucheId)) b = brouillons[nom] = { date: M.aujourdhui(), ajouts: {}, ...defauts };
+  if (rucheId) b.rucheId = rucheId;
+  return b;
+}
+const valider = async (nom, action, message, retour) => { await action(brouillons[nom]); delete brouillons[nom]; toast(message); V.dire(message); aller(retour); };
+
+// Validation appelée par le bouton ou par la voix.
+export const validations = {
+  visite: () => { const id = brouillons.visite.rucheId; return valider('visite', M.enregistrerVisite, 'Visite enregistrée', '#/ruche/' + id); },
+  recolte: () => { const id = brouillons.recolte.rucheId; return valider('recolte', M.enregistrerRecolte, 'Récolte enregistrée', '#/ruche/' + id); },
+  traitement: () => valider('traitement', async b => {
+    const ids = b.tout ? M.ruches().filter(r => M.estActive(r) && r.rucherId === b.rucherId).map(r => r.id) : [b.rucheId].filter(Boolean);
+    if (!ids.length) throw new Error('Choisissez une ruche, ou un rucher entier.');
+    if (!b.produit) throw new Error('Choisissez le produit.');
+    const { tout, ajouts, ...d } = b;
+    await db.sauver(...ids.map(id => ({ ...d, id: undefined, type: 'traitement', rucheId: id, rucherId: db.lire(id).rucherId, quantite: M.num(b.quantite) })));
+  }, 'Intervention enregistrée', '#/'),
+  reine: () => { const id = brouillons.reine.rucheId; return valider('reine', async b => {
+    if (!b.rucheId) throw new Error('Choisissez une ruche.');
+    const { rucheId, motif, date, ajouts, ...reine } = b;
+    await M.remplacerReine(rucheId, reine, motif, date);
+  }, 'Reine enregistrée', '#/ruche/' + id); },
+  essaim: () => valider('essaim', b => M.creerEssaim({ ...b, sourceId: b.rucheId, preleve: b }), 'Essaim créé', '#/ruches'),
+};
+export const validerBtn = nom => h('div', { class: 'valider' }, bouton('✔ Enregistrer', validations[nom], 'principal'),
+  bouton('Annuler', () => { delete brouillons[nom]; history.back(); }));
+
+function accueil() {
+  const s = M.statistiques(), an = M.aujourdhui().slice(0, 4);
+  const taches = db.liste('tache').filter(t => !t.fait).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const tuile = (v, l) => h('div', { class: 'tuile' }, h('b', {}, v), h('span', {}, l));
+  const vide = !db.liste('ruche').length;
+  return [titre('Mon rucher'),
+    vide && carte(h('p', {}, 'Aucune donnée. Importez votre fichier « mes_donnees.json » ou créez votre premier rucher.'), lien('Importer mes données', '#/reglages', 'principal')),
+    h('div', { class: 'tuiles' }, tuile(s.colonies, 'colonies actives'), tuile(s.ruches, 'ruches enregistrées'), tuile(s.reines, 'reines suivies'),
+      tuile((s.parAnnee.find(x => x[0] === an)?.[1] || 0) + ' kg', 'récolte ' + an)),
+    h('div', { class: 'grille' }, lien('📋 Visite', '#/visite'), lien('⚖️ Pesée', '#/pesee'), lien('🍯 Récolte', '#/recolte'), lien('🐝 Essaim', '#/essaim'), lien('👑 Reine', '#/reine'),
+      lien('💊 Soin / Nourrir', '#/traitement'), lien('🔁 Opérations', '#/operations'), lien('🏺 Miel et ventes', '#/miel'), lien('🧾 Factures et lots', '#/factures'), lien('📦 Stocks et cire', '#/stocks'), lien('📊 Bilan', '#/bilan'),
+      lien('📍 Ruchers', '#/ruchers'), lien('✅ Tâches', '#/taches'), lien('🗂️ Journaux', '#/journaux'), lien('📓 Notes', '#/journal'), lien('⚙️ Réglages', '#/reglages')),
+    taches.length > 0 && carte(h('h2', {}, `À faire (${taches.length})`), taches.slice(0, 5).map(ligneTache))];
+}
+
+const filtre = { texte: '', rucher: null, tout: false };
+function listeRuches() {
+  const zone = h('div', {});
+  const dessiner = () => {
+    const l = M.ruches().filter(r => (filtre.tout || M.estActive(r)) && (!filtre.rucher || r.rucherId === filtre.rucher)
+      && (!filtre.texte || String(r.numero).startsWith(filtre.texte)));
+    zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ruche(s)`), ...l.slice(0, 100).map(r => h('a', { class: 'ligne', href: '#/ruche/' + r.id },
+      h('b', { class: 'numero' }, r.numero), h('span', {}, h('strong', {}, `${r.statut || 'Statut à préciser'}`), h('small', {}, `${M.rucher(r.rucherId)} · ${r.modele || '?'}`)))),
+      l.length > 100 ? h('p', {}, 'Affinez avec le numéro ou le rucher.') : '');
+  };
+  const i = h('input', { type: 'search', inputmode: 'numeric', placeholder: 'Numéro de ruche', value: filtre.texte, 'aria-label': 'Numéro de ruche', oninput: () => { filtre.texte = i.value.trim(); dessiner(); } });
+  dessiner();
+  return [titre('Ruches'), lien('+ Nouvelle ruche / ruchette / RBC', '#/editer', 'principal'), i,
+    liste(filtre, 'rucher', 'Rucher', optRuchers(), dessiner),
+    choix(filtre, 'tout', 'Afficher', [[false, 'Actives'], [true, 'Toutes']], () => { filtre.tout = !!filtre.tout; dessiner(); }), zone];
+}
+
+export function descriptif(e) {
+  if (e.type === 'visite') return ['Visite', [e.meteo, e.temperature != null && e.temperature !== '' && e.temperature + ' °C', e.oeufs && 'œufs : ' + e.oeufs,
+    e.reineVue && 'reine vue : ' + e.reineVue, e.force, e.cellules && 'cellules royales',
+    ...Object.entries(M.CADRES).map(([k, n]) => M.num(e[k]) != null && `${n} : ${e[k]}`),
+    ...Object.entries(e.ajouts || {}).map(([k, v]) => v && `${v > 0 ? '+' : ''}${v} ${k}`), e.notes].filter(Boolean).join(' · ')];
+  if (e.type === 'pesee') return ['Pesée', `${e.poids} kg ${M.texteVariation(M.variation(e)) ? '(' + M.texteVariation(M.variation(e)) + ')' : ''} ${e.notes || ''}`];
+  if (e.type === 'recolte') return ['Récolte', `${e.poids ?? '?'} kg ${e.miel || ''} ${e.humidite ? '· ' + e.humidite + ' %' : ''} ${e.notes || ''}`];
+  if (e.type === 'traitement') return [e.categorie, `${e.produit || ''} ${e.quantite ?? ''} ${e.unite || ''} ${e.lot ? '· lot ' + e.lot : ''} ${e.dateFin ? '· fin ' + M.dateFr(e.dateFin) : ''} ${e.notes || ''}`];
+  if (e.type === 'tache') return ['Tâche', `${e.texte} ${e.fait ? '✔' : '(à faire)'}`];
+  return [e.nature, e.detail];
+}
+const evenement = (e, avecRuche) => { const [n, d] = descriptif(e); return h('div', { class: 'evt' },
+  h('strong', {}, `${M.dateFr(e.date)} · ${avecRuche && e.rucheId ? 'Ruche ' + (db.lire(e.rucheId)?.numero ?? '?') + ' · ' : ''}${n}`), h('div', {}, d),
+  e.photos?.map(p => db.lire(p)).filter(Boolean).map(p => h('img', { src: p.image, alt: 'photo de visite' })),
+  ['visite', 'traitement', 'operation', 'recolte', 'pesee'].includes(e.type) && lien('✏️ Corriger', '#/corriger/' + e.id, 'petit'),
+  bouton('Supprimer', async () => { if (confirm(M.messageSuppression(e))) { await M.supprimerEvenement(e); aller(location.hash); } }, 'petit')); };
+
+function fiche(id) {
+  const r = db.lire(id);
+  if (!r) return [titre('Ruche introuvable')];
+  const q = M.reineDe(id), hist = M.historique(id), reines = db.liste('reine').filter(x => x.rucheId === id && x.dateFin);
+  const total = M.somme(db.liste('recolte').filter(x => x.rucheId === id), x => x.poids);
+  const info = (l, v) => h('div', {}, h('small', {}, l), h('b', {}, v ?? '—'));
+  return [titre(`Ruche ${r.numero}`),
+    carte(h('p', {}, `${r.modele || 'Type à préciser'} · ${M.rucher(r.rucherId)} · ${r.statut || 'statut à préciser'}`),
+      h('div', { class: 'infos' }, Object.entries(M.CADRES).map(([k, n]) => info(n, r[k])), info('Hausses', r.hausses), info('Partitions', r.partitions), info('Force', r.force), info('Poids (kg)', M.peseesDe(id).at(-1)?.poids), info('Récolté (kg)', total)),
+      h('p', { class: 'discret' }, `Dernière visite : ${M.dateFr(r.derniereVisite)} · Origine : ${r.origine || '—'} · Créée : ${M.dateFr(r.dateCreation)}`),
+      r.aVerifier && h('p', { class: 'alerte' }, 'À vérifier : ' + r.aVerifier)),
+    h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
+      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('✏️ Modifier', '#/editer/' + id)),
+    M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
+      return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
+      lien('Toutes les pesées', '#/journaux/pesees', 'petit')),
+    carte(h('h2', {}, 'Reine'), q ? h('p', {}, `${q.race || 'Race inconnue'} · née en ${q.annee || '?'} · marquage ${q.couleur || '?'} · depuis ${M.dateFr(q.dateIntro)}`) : h('p', {}, 'Aucune reine enregistrée.'),
+      reines.map(x => h('p', { class: 'discret' }, `Ancienne : ${x.race || ''} ${x.annee || ''} ${x.couleur || ''}, jusqu’au ${M.dateFr(x.dateFin)} ${x.motifFin || ''}`))),
+    carte(h('h2', {}, `Historique (${hist.length})`), hist.map(e => evenement(e)))];
+}
+
+function editer(id) {
+  const r = id ? { ...db.lire(id) } : { numero: M.prochainNumero(), modele: 'Ruche Dadant', statut: 'Essaim', dateCreation: M.aujourdhui(), rucherId: filtre.rucher };
+  return [titre(id ? 'Modifier la ruche' : 'Nouvelle ruche'), saisie(r, 'numero', 'Numéro'), choix(r, 'modele', 'Type', M.TYPES_RUCHE),
+    liste(r, 'rucherId', 'Rucher (emplacement)', optRuchers()), lien('+ Nouveau rucher', '#/ruchers'), choix(r, 'statut', 'Statut', M.STATUTS),
+    Object.entries(M.CADRES).map(([k, n]) => compteur(r, k, 'Cadres : ' + n)), compteur(r, 'hausses', 'Hausses'), compteur(r, 'partitions', 'Partitions'),
+    saisie(r, 'origine', 'Origine'), saisie(r, 'dateCreation', 'Date de création', 'date'),
+    bouton('✔ Enregistrer', async () => {
+      if (id) await M.modifierRuche(id, { ...r, aVerifier: null }); else id = (await M.creerRuche(r)).id;
+      toast('Ruche enregistrée'); aller('#/ruche/' + id);
+    }, 'principal')];
+}
+
+function visite(id) {
+  const b = brouillon('visite', id);
+  const photos = h('div', {});
+  const montrer = () => photos.replaceChildren(...(b.photos || []).map(p => h('img', { src: db.lire(p).image, alt: 'photo' })));
+  const fichier = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: async () => {
+    try { const p = await db.sauver({ type: 'photo', image: await reduirePhoto(fichier.files[0]) }); (b.photos ||= []).push(p.id); montrer(); }
+    catch (e) { toast('Photo illisible : ' + e.message, true); } } });
+  montrer();
+  const aj = Object.entries(b.ajouts).filter(x => x[1]);
+  return [titre('Visite'), liste(b, 'rucheId', 'Ruche', optRuches()),
+    aj.length > 0 && carte(h('b', {}, 'Ajouts / retraits : '), aj.map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${M.CADRES[k] || k}`).join(', '),
+      bouton('Effacer', () => { b.ajouts = {}; aller(location.hash); }, 'petit')),
+    saisie(b, 'date', 'Date', 'date'), choix(b, 'meteo', 'Météo', M.METEOS), compteur(b, 'temperature', 'Température °C', { min: -20 }),
+    choix(b, 'oeufs', 'Ponte / œufs', ['Oui', 'Non']), choix(b, 'reineVue', 'Reine vue', ['Oui', 'Non']), choix(b, 'cellules', 'Cellules royales', ['Oui', 'Non']),
+    choix(b, 'force', 'Force', M.FORCES), choix(b, 'statut', 'Nouveau statut', M.STATUTS),
+    h('h2', {}, 'Cadres observés'), Object.entries(M.CADRES).map(([k, n]) => compteur(b, k, n)), compteur(b, 'hausses', 'Hausses'), compteur(b, 'partitions', 'Partitions'),
+    h('h2', {}, 'Ajouter (+) ou retirer (−)'), [...Object.entries(M.CADRES), ['hausses', 'Hausses'], ['partitions', 'Partitions']].map(([k, n]) => compteur(b.ajouts, k, '± ' + n, { min: -50 })),
+    saisie(b, 'notes', 'Observations (dictée possible)', 'zone'), fichier, bouton('📷 Prendre une photo', () => fichier.click()), photos, validerBtn('visite')];
+}
+
+function recolte(id) {
+  const b = brouillon('recolte', id);
+  return [titre('Récolte'), liste(b, 'rucheId', 'Ruche', optRuches(true)), compteur(b, 'poids', 'Poids récolté (kg)', { pas: 0.5 }),
+    choix(b, 'miel', 'Type de miel', M.TYPES_MIEL), compteur(b, 'humidite', 'Humidité (%)'), compteur(b, 'nbHausses', 'Nombre de hausses'),
+    saisie(b, 'date', 'Date', 'date'), saisie(b, 'notes', 'Remarque'), validerBtn('recolte')];
+}
+function traitement(id) {
+  const b = brouillon('traitement', id, { categorie: 'Sanitaire' });
+  const zone = h('div', {});
+  const dessiner = () => zone.replaceChildren(
+    choix(b, 'produit', 'Produit', b.categorie === 'Sanitaire' ? M.PRODUITS_SANITAIRES : M.NOURRITURES),
+    compteur(b, 'quantite', 'Quantité par ruche', { pas: b.categorie === 'Sanitaire' ? 1 : 0.5 }), choix(b, 'unite', 'Unité', ['L', 'ml', 'kg', 'g', 'lanière']),
+    ...(b.categorie === 'Sanitaire' ? [saisie(b, 'lot', 'N° de lot'), saisie(b, 'dateFin', 'Date de fin / retrait', 'date')] : []));
+  dessiner();
+  return [titre('Soin / Nourrissement'), choix(b, 'categorie', 'Nature', ['Sanitaire', 'Nourrissement'], dessiner),
+    choix(b, 'tout', 'Portée', [[false, 'Une ruche'], [true, 'Rucher entier']], () => aller(location.hash)),
+    b.tout ? liste(b, 'rucherId', 'Rucher', optRuchers()) : liste(b, 'rucheId', 'Ruche', optRuches()),
+    saisie(b, 'date', 'Date', 'date'), zone, saisie(b, 'notes', 'Remarque'), validerBtn('traitement')];
+}
+function reine(id) {
+  const an = +M.aujourdhui().slice(0, 4);
+  const b = brouillon('reine', id, { annee: an, couleur: M.couleurAnnee(an), race: 'Inconnue' });
+  return [titre('Reine : introduction ou remérage'), liste(b, 'rucheId', 'Ruche', optRuches()),
+    choix(b, 'annee', 'Année de naissance', [an, an - 1, an - 2, an - 3]), choix(b, 'race', 'Race', M.RACES), choix(b, 'couleur', 'Marquage', M.COULEURS),
+    choix(b, 'origine', 'Origine', M.ORIGINES_REINE), choix(b, 'depuisStock', 'Prise dans les reines en réserve', [[true, 'Oui']]),
+    choix(b, 'motif', 'Motif', ['Âge', 'Orpheline', 'Mauvaise ponte', 'Agressivité', 'Première introduction']), saisie(b, 'date', 'Date', 'date'), validerBtn('reine')];
+}
+function essaim(id) {
+  const b = brouillon('essaim', id, { numero: M.prochainNumero(), modele: 'Ruchette' });
+  const s = db.lire(b.rucheId);
+  if (s && !b.rucherId) b.rucherId = s.rucherId;
+  return [titre('Créer un essaim'), liste(b, 'rucheId', '1. Ruche source', optRuches(), () => aller(location.hash)),
+    s && h('p', { class: 'discret' }, 'Dans la source : ' + Object.entries(M.CADRES).map(([k, n]) => `${n} ${s[k] ?? '?'}`).join(' · ')),
+    h('h2', {}, '2. Cadres prélevés'), ['couvain', 'miel', 'pollen', 'batis'].map(k => compteur(b, k, M.CADRES[k])),
+    compteur(b, 'gaufres', 'Cadres gaufrés ajoutés (pris au stock)'), h('h2', {}, '3. Nouvel essaim'), saisie(b, 'numero', 'Numéro'),
+    choix(b, 'modele', 'Type', M.TYPES_RUCHE), liste(b, 'rucherId', 'Rucher', optRuchers()), saisie(b, 'date', 'Date', 'date'), validerBtn('essaim')];
+}
+function operations() {
+  const a = { date: M.aujourdhui() }, c = { date: M.aujourdhui(), cadre: 'couvain', quantite: 1 };
+  return [titre('Opérations'), h('div', { class: 'grille' }, lien('🐝 Division / essaim', '#/essaim'), lien('👑 Introduction / remérage', '#/reine')),
+    carte(h('h2', {}, 'Réunion de deux colonies'), liste(a, 's', 'Ruche à vider', optRuches()), liste(a, 'c', 'Ruche qui reçoit', optRuches()),
+      bouton('Réunir', async () => { if (!a.s || !a.c) throw new Error('Choisissez les deux ruches.'); if (!confirm('Confirmer la réunion ?')) return; await M.reunir(a.s, a.c); toast('Réunion enregistrée'); aller('#/ruche/' + a.c); }, 'principal')),
+    carte(h('h2', {}, 'Renforcement'), liste(c, 'd', 'Ruche qui donne', optRuches()), liste(c, 'r', 'Ruche qui reçoit', optRuches()),
+      choix(c, 'cadre', 'Cadres', Object.entries(M.CADRES)), compteur(c, 'quantite', 'Nombre'),
+      bouton('Renforcer', async () => { await M.renforcer(c.d, c.r, c.cadre, c.quantite); toast('Renforcement enregistré'); aller('#/ruche/' + c.r); }, 'principal'))];
+}
+function stocks() {
+  const a = { quantite: 1 }, t = { sens: 'epurer' };
+  const arts = [...new Set([...M.ARTICLES.map(x => x[0]), ...db.liste('stock').map(x => x.article)])];
+  const unite = n => M.ARTICLES.find(x => x[0] === n)?.[1] || 'u';
+  const mouv = signe => async () => { if (!a.article) throw new Error('Choisissez l’article.'); await M.mouvementStock(a.article, signe * Math.abs(M.num(a.quantite)), a.motif || 'Saisie manuelle'); toast('Stock mis à jour'); aller('#/stocks'); };
+  return [titre('Stocks et cire'), table(['Article', 'En stock'], arts.map(n => [n, `${M.stock(n)} ${unite(n)}`])),
+    h('p', { class: 'discret' }, 'Un stock négatif signale un inventaire de départ non saisi : ajoutez la quantité réellement possédée.'),
+    carte(h('h2', {}, 'Entrée ou sortie'), liste(a, 'article', 'Article', arts.map(x => [x, x])), compteur(a, 'quantite', 'Quantité'), saisie(a, 'motif', 'Motif'),
+      h('div', { class: 'grille' }, bouton('+ Entrée', mouv(1), 'principal'), bouton('− Sortie', mouv(-1)))),
+    carte(h('h2', {}, 'Travail de la cire'), choix(t, 'sens', 'Transformation', [['epurer', 'Brute → épurée'], ['gaufrer', 'Épurée → feuilles']]),
+      compteur(t, 'de', 'Cire utilisée (kg)', { pas: 0.5 }), compteur(t, 'vers', 'Obtenu (kg épurés ou nombre de feuilles)'),
+      bouton('Transformer', async () => { const g = t.sens === 'gaufrer'; await M.transformerCire(g ? 'Cire épurée' : 'Cire brute', t.de, g ? 'Feuilles gaufrées' : 'Cire épurée', t.vers); toast('Cire transformée'); aller('#/stocks'); }, 'principal'))];
+}
+const barres = (donnees, unite) => { const max = Math.max(1, ...donnees.map(x => x[1])); return donnees.length ? donnees.map(([l, v]) =>
+  h('div', { class: 'barre' }, h('span', {}, l), h('i', {}, h('em', { style: `width:${100 * v / max}%` })), h('b', {}, `${v} ${unite}`))) : h('p', {}, 'Pas encore de données.'); };
+const bilanF = { annee: null };
+function bilan() {
+  const s = M.statistiques(), zone = h('div', {});
+  bilanF.annee ||= s.annees[0];
+  const ventes = db.liste('vente'), dep = db.liste('depense');
+  const dessiner = () => { const a = bilanF.annee, v = ventes.filter(x => !a || x.date?.startsWith(a) || !x.date), d = dep.filter(x => !a || x.date?.startsWith(a));
+    zone.replaceChildren(carte(h('h2', {}, 'Production par rucher'), barres(s.parRucher(a), 'kg')), carte(h('h2', {}, 'Production par ruche'), barres(s.parRuche(a), 'kg')),
+      carte(h('h2', {}, 'Ventes et dépenses'), h('p', {}, `Vendu ou donné : ${M.somme(v, x => x.poids)} kg · Montants : ${M.somme(v, x => x.montant)} € · Dépenses : ${M.somme(d, x => x.total)} €`))); };
+  dessiner();
+  return [titre('Bilan'), carte(h('h2', {}, 'Production par année'), barres(s.parAnnee, 'kg')),
+    carte(h('h2', {}, 'Évolution du cheptel (ruches créées par année)'), barres(s.cheptel, '')),
+    choix(bilanF, 'annee', 'Année détaillée', s.annees, dessiner), zone, lien('Miel et ventes', '#/miel'), lien('Dépenses', '#/comptes')];
+}
+function comptes() {
+  const d = { date: M.aujourdhui() };
+  const recents = db.liste('depense').sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 100);
+  return [titre('Dépenses'),
+    carte(h('h2', {}, 'Nouvelle dépense'), saisie(d, 'fournisseur', 'Fournisseur'), saisie(d, 'description', 'Description'), saisie(d, 'categorie', 'Catégorie'), compteur(d, 'total', 'Total €'), saisie(d, 'date', 'Date', 'date'),
+      bouton('Enregistrer la dépense', async () => { if (!M.num(d.total)) throw new Error('Montant à saisir.'); await db.sauver({ ...d, type: 'depense', total: M.num(d.total) }); aller('#/comptes'); }, 'principal')),
+    h('h2', {}, 'Dernières dépenses'), table(['Date', 'Description', '€'], recents.map(x => [M.dateFr(x.date), x.description, x.total ?? '']))];
+}
+function ruchers() {
+  const n = {};
+  return [titre('Ruchers'), optRuchers().map(([id, nom]) => { const l = M.ruches().filter(r => r.rucherId === id && M.estActive(r)), r = db.lire(id);
+    return carte(h('h2', {}, nom), h('p', {}, `${l.length} colonie(s) active(s)${r.commune ? ' · ' + r.commune : ''}`),
+      bouton('Voir les ruches', () => { filtre.rucher = id; filtre.texte = ''; aller('#/ruches'); }),
+      r.latitude && h('a', { class: 'bouton', href: `https://www.openstreetmap.org/?mlat=${r.latitude}&mlon=${r.longitude}#map=16/${r.latitude}/${r.longitude}`, target: '_blank', rel: 'noopener' }, 'Carte'),
+      bouton('📍 Enregistrer ma position ici', () => new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(async p => { await db.sauver({ ...db.lire(id), latitude: p.coords.latitude, longitude: p.coords.longitude }); toast('Position enregistrée'); aller('#/ruchers'); ok(); }, () => ko(new Error('Position indisponible')))))); }),
+    carte(h('h2', {}, 'Nouveau rucher'), saisie(n, 'nom', 'Nom'), saisie(n, 'commune', 'Commune'),
+      bouton('Créer', async () => { if (!n.nom?.trim()) throw new Error('Nom obligatoire.'); await db.sauver({ ...n, type: 'rucher', nom: n.nom.trim() }); aller('#/ruchers'); }, 'principal'))];
+}
+function ligneTache(t) {
+  return h('div', { class: 'evt' }, h('strong', {}, `${t.rucheId ? 'Ruche ' + (db.lire(t.rucheId)?.numero ?? '?') + ' · ' : ''}${t.texte}`), h('div', {}, t.date ? 'Pour le ' + M.dateFr(t.date) : ''),
+    bouton('✔ Fait', async () => { await db.sauver({ ...t, fait: true }); aller(location.hash || '#/'); }, 'petit'));
+}
+function taches() {
+  const n = {};
+  return [titre('Tâches'), carte(saisie(n, 'texte', 'À faire (dictée possible)'), liste(n, 'rucheId', 'Ruche (facultatif)', optRuches()), saisie(n, 'date', 'Échéance', 'date'),
+    bouton('Ajouter', async () => { if (!n.texte) throw new Error('Décrivez la tâche.'); await db.sauver({ ...n, type: 'tache' }); aller('#/taches'); }, 'principal')),
+    db.liste('tache').filter(t => !t.fait).map(ligneTache)];
+}
+function journal() {
+  const n = { date: M.aujourdhui() };
+  const l = [...db.liste('observation'), ...db.liste('visite').filter(x => !x.rucheId)].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const sans = ['operation', 'traitement'].flatMap(db.liste).filter(x => !x.rucheId);
+  return [titre('Journal du rucher'), carte(saisie(n, 'texte', 'Observation générale (floraison, frelons…)', 'zone'),
+    bouton('Ajouter', async () => { if (!n.texte) throw new Error('Texte vide.'); await db.sauver({ ...n, type: 'observation' }); aller('#/journal'); }, 'principal')),
+    l.slice(0, 200).map(x => h('div', { class: 'evt' }, h('strong', {}, M.dateFr(x.date)), h('div', {}, x.texte || x.notes))),
+    sans.length > 0 && carte(h('h2', {}, 'Lignes Excel sans numéro de ruche'), sans.map(e => evenement(e)))];
+}
+async function reglages() {
+  const c = await S.config(), f = { url: c?.url, cle: c?.cle, email: c?.email };
+  const der = await db.metaLire('derniereSync'), attente = db.tout().filter(x => x.dirty).length;
+  const fichier = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Fichier à importer', onchange: async () => {
+    try { const j = JSON.parse(await fichier.files[0].text()); if (j.format !== 'rucher-1' || !Array.isArray(j.records)) throw new Error('Ce fichier n’est pas un export de l’application.');
+      const n = await db.fusionner(j.records, { dirty: 1 }); toast(`${n} enregistrement(s) importé(s)`); aller('#/'); }
+    catch (e) { toast(e.message, true); } } });
+  return [titre('Réglages'),
+    carte(h('h2', {}, 'Application'), h('p', {}, 'Version : ' + M.VERSION_APP), bouton('🔄 Rechercher une mise à jour', async () => {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (!reg) throw new Error('Rechargez la page pour mettre à jour.');
+      await reg.update(); toast('Recherche en cours…'); setTimeout(() => location.reload(), 3000); })),
+    carte(h('h2', {}, 'Données'), h('p', {}, 'Importer (Excel converti ou sauvegarde) :'), fichier,
+      bouton('💾 Exporter une sauvegarde', () => { const a = h('a', { download: `rucher-${M.aujourdhui()}.json`, href: URL.createObjectURL(new Blob([JSON.stringify({ format: 'rucher-1', records: db.tout() })], { type: 'application/json' })) }); a.click(); }, 'principal')),
+    carte(h('h2', {}, 'Synchronisation PC / téléphone'), h('p', {}, c ? `Connecté : ${c.email}. En attente d’envoi : ${attente}. Dernière : ${der ? new Date(der).toLocaleString('fr-FR') : 'jamais'}` : 'Non configurée (voir le guide).'),
+      saisie(f, 'url', 'Adresse du projet Supabase', 'url'), saisie(f, 'cle', 'Clé publique (anon / publishable)'), saisie(f, 'email', 'E-mail', 'email'), saisie(f, 'mdp', 'Mot de passe', 'password'),
+      bouton('Se connecter', async () => { await S.connecter(f.url || '', f.cle || '', f.email || '', f.mdp || ''); const r = await S.synchroniser(); toast(r ? `Synchronisé : ${r.envoyes} envoyés, ${r.recus} reçus` : 'Connecté'); aller('#/reglages'); }, 'principal'),
+      c && bouton('🔄 Synchroniser maintenant', async () => { const r = await S.synchroniser(); toast(r ? `${r.envoyes} envoyés, ${r.recus} reçus` : 'Pas de réseau'); aller('#/reglages'); })),
+    carte(h('h2', {}, 'Voix'), h('p', {}, !V.disponible ? 'Ce navigateur n’a pas de reconnaissance vocale : utilisez le micro du clavier.'
+        : localStorage.getItem('voixLocale') === '1' ? 'Reconnaissance sur l’appareil (hors ligne) activée ✔' : 'Sans réseau, utilisez le micro du clavier, ou activez la reconnaissance sur l’appareil.'),
+      V.disponible && bouton('Activer la voix hors ligne (avec le Wi-Fi)', async () => {
+        let e = await V.etatHorsLigne();
+        if (['downloadable', 'downloading'].includes(e) && await V.installerHorsLigne()) e = 'available';
+        if (e !== 'available') throw new Error('Non proposé par ce navigateur : utilisez le micro du clavier.');
+        localStorage.setItem('voixLocale', '1'); toast('Voix hors ligne activée'); aller('#/reglages');
+      }),
+      bouton(localStorage.getItem('muet') === '1' ? '🔇 Réponses parlées : non' : '🔊 Réponses parlées : oui', () => { localStorage.setItem('muet', localStorage.getItem('muet') === '1' ? '0' : '1'); aller('#/reglages'); }))];
+}
+
+export const routes = { '': accueil, ruches: listeRuches, ruche: fiche, editer, visite, recolte, traitement, reine, essaim, operations, stocks, bilan, comptes, ruchers, taches, journal, reglages };
