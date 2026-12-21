@@ -36,7 +36,8 @@ export async function executer(phrase) {
         await validations[courant](); return;
       }
       if (i.type === 'annuler') { if (courant) delete brouillons[courant]; aller('#/'); retours.push('Saisie annulée'); courant = null; break; }
-      if (i.type === 'journal') { aller('#/journaux/' + i.onglet); return fin(['Journal']); }
+      if (i.type === 'courbe') { aller('#/courbes/' + trouver(i.ruche)); return fin(['Courbe de la ruche ' + i.ruche]); }
+      if (i.type === 'journal') { aller(i.onglet === 'courbes' ? '#/courbes' : '#/journaux/' + i.onglet); return fin(['Journal']); }
       if (i.type === 'miel') { aller('#/miel'); return fin(['Stock de miel : ' + P.totalKg() + ' kilos']); }
       if (i.type === 'vente' || i.type === 'pot' || ((courant === 'vente' || courant === 'pot') && !['visite', 'recolte', 'pesee', 'reine', 'essaim', 'traitement', 'fiche'].includes(i.type))) {
         const nom = i.type === 'vente' || i.type === 'pot' ? i.type : courant;

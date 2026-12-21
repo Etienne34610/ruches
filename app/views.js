@@ -50,6 +50,8 @@ function accueil() {
     vide && carte(h('p', {}, 'Aucune donnée. Importez votre fichier « mes_donnees.json » ou créez votre premier rucher.'), lien('Importer mes données', '#/reglages', 'principal')),
     h('div', { class: 'tuiles' }, tuile(s.colonies, 'colonies actives'), tuile(s.ruches, 'ruches enregistrées'), tuile(s.reines, 'reines suivies'),
       tuile((s.parAnnee.find(x => x[0] === an)?.[1] || 0) + ' kg', 'récolte ' + an)),
+    (al => al.length > 0 && carte(h('h2', {}, '⚠️ Baisse de poids'), al.slice(0, 5).map(a => h('a', { class: 'ligne', href: '#/courbes/' + a.ruche.id }, h('b', { class: 'numero' }, a.ruche.numero),
+      h('span', {}, h('strong', {}, `${a.e.kg} kg en ${a.e.jours} j`), h('small', {}, M.rucher(a.ruche.rucherId)))))))(M.alertesPoids()),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite'), lien('⚖️ Pesée', '#/pesee'), lien('🍯 Récolte', '#/recolte'), lien('🐝 Essaim', '#/essaim'), lien('👑 Reine', '#/reine'),
       lien('💊 Soin / Nourrir', '#/traitement'), lien('🔁 Opérations', '#/operations'), lien('🏺 Miel et ventes', '#/miel'), lien('🧾 Factures et lots', '#/factures'), lien('📦 Stocks et cire', '#/stocks'), lien('📊 Bilan', '#/bilan'),
       lien('📍 Ruchers', '#/ruchers'), lien('✅ Tâches', '#/taches'), lien('🗂️ Journaux', '#/journaux'), lien('📓 Notes', '#/journal'), lien('⚙️ Réglages', '#/reglages')),
@@ -102,7 +104,7 @@ function fiche(id) {
       h('p', { class: 'discret' }, `Dernière visite : ${M.dateFr(r.derniereVisite)} · Origine : ${r.origine || '—'} · Créée : ${M.dateFr(r.dateCreation)}`),
       r.aVerifier && h('p', { class: 'alerte' }, 'À vérifier : ' + r.aVerifier)),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
-      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('✏️ Modifier', '#/editer/' + id)),
+      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('📈 Courbe', '#/courbes/' + id), lien('💊 Soin', '#/traitement/' + id), lien('✏️ Modifier', '#/editer/' + id)),
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
       return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
       lien('Toutes les pesées', '#/journaux/pesees', 'petit')),

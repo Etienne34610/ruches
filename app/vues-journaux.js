@@ -5,9 +5,10 @@ import { h, toast, bouton, lien, choix, compteur, saisie, liste, table } from '.
 import { aller, descriptif, brouillon, brouillons, validations, validerBtn } from './views.js';
 import * as V from './voice.js';
 
-const ONGLETS = [['synthese', 'Synthèse'], ['visites', 'Visites'], ['nourrissements', 'Nourrissements'], ['traitements', 'Traitements'], ['pesees', 'Pesées'], ['operations', 'Opérations'], ['recoltes', 'Récoltes']];
+const ONGLETS = [['synthese', 'Synthèse'], ['visites', 'Visites'], ['nourrissements', 'Nourrissements'], ['traitements', 'Traitements'], ['pesees', 'Pesées'], ['courbes', 'Courbes'], ['operations', 'Opérations'], ['recoltes', 'Récoltes']];
 const PERIODES = ['7 jours', '30 jours', 'Cette année', 'Année passée', 'Tout'];
 const f = { periode: '30 jours', rucher: null, texte: '', limite: 100 };
+export const barreOnglets = actif => h('div', { class: 'onglets' }, ONGLETS.map(([k, l]) => lien(l, k === 'courbes' ? '#/courbes' : '#/journaux/' + k, k === actif ? 'puce active' : 'puce')));
 const titre = t => h('h1', {}, t);
 const carte = (...c) => h('section', { class: 'carte' }, ...c);
 const optRuchers = () => db.liste('rucher').sort((a, b) => a.nom.localeCompare(b.nom)).map(r => [r.id, r.nom]);
@@ -101,7 +102,7 @@ function synthese() {
 
 function journaux(onglet = 'synthese') {
   if (!SOURCES[onglet] && onglet !== 'synthese') onglet = 'synthese';
-  const entete = [titre('Journaux'), h('div', { class: 'onglets' }, ONGLETS.map(([k, l]) => lien(l, '#/journaux/' + k, k === onglet ? 'puce active' : 'puce')))];
+  const entete = [titre('Journaux'), barreOnglets(onglet)];
   const redessiner = () => aller(location.hash);
   if (onglet === 'synthese') return [...entete, ...filtres(redessiner), ...synthese()];
   const zone = h('div', {});

@@ -44,3 +44,4 @@ footer{position:fixed;bottom:0;left:0;right:0;z-index:3;background:var(--brun);p
 @media print{header,footer,#toast,.sans-impression{display:none!important}body{background:#fff}main{padding:0;max-width:none}.facture{border:0;padding:0;font-size:11pt}.tableau{overflow:visible}@page{size:A4;margin:14mm}}
 .onglets{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.onglets .puce{flex:none;min-height:48px;white-space:nowrap;margin:0}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}.deux .champ{margin:6px 0}
+.graphe svg{background:#fff;border-radius:10px}.graphe circle{cursor:pointer}.legende{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.legende span{font-size:14px;color:var(--doux)}

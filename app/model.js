@@ -195,7 +195,7 @@ export function statistiques() {
 }
 
 // ---- Correction des saisies ----
-export const VERSION_APP = '6 · 18/12/2026';
+export const VERSION_APP = '7 · 18/12/2026';
 const ARTICLE_AJOUT = { batis: 'Cadres bâtis', gaufres: 'Cadres gaufrés', hausses: 'Hausses', partitions: 'Partitions' };
 const CLES_COMPTEURS = [...Object.keys(CADRES), 'hausses', 'partitions'];
 const derniereDate = (rucheId, sauf) => db.liste('visite').filter(v => v.rucheId === rucheId && v.id !== sauf).map(v => v.date).filter(Boolean).sort().pop() || null;
@@ -254,4 +254,29 @@ export async function enregistrerPesee(d) {
   if (!(poids > 0 && poids < 200)) throw new Error('Poids de la ruche entre 0 et 200 kg.');
   if (!d.date) throw new Error('La date est obligatoire.');
   return db.sauver({ ...d, ajouts: undefined, type: 'pesee', poids, rucherId: r.rucherId });
+}
+
+// ---- Courbes et alertes de poids ----
+const triPesees = (a, b) => (a.date || '').localeCompare(b.date || '') || a.updatedAt.localeCompare(b.updatedAt);
+export function groupePesees() {
+  const m = new Map();
+  db.liste('pesee').forEach(p => { if (!m.has(p.rucheId)) m.set(p.rucheId, []); m.get(p.rucheId).push(p); });
+  m.forEach(l => l.sort(triPesees));
+  return m;
+}
+export const reglagePoids = () => ({ seuil: 3, jours: 7, ...(db.lire('reglage-poids') || {}) });
+// Écart entre la dernière pesée et la plus récente pesée vieille d'au moins « jours » jours.
+export function ecartDans(l, jours) {
+  if (!l || l.length < 2) return null;
+  const last = l.at(-1), limite = new Date(Date.parse(last.date) - jours * 864e5).toISOString().slice(0, 10);
+  const ref = [...l].reverse().find(p => p.date <= limite);
+  if (!ref) return null;
+  return { kg: Math.round((last.poids - ref.poids) * 100) / 100, jours: Math.round((Date.parse(last.date) - Date.parse(ref.date)) / 864e5), last, ref };
+}
+export const ecartPoids = (rucheId, jours) => ecartDans(peseesDe(rucheId), jours);
+// Baisse au moins égale au seuil, sur une pesée récente (30 jours) et une fenêtre pas plus de deux fois trop longue.
+export function alertesPoids(rucherId) {
+  const r = reglagePoids(), m = groupePesees(), recent = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  return ruches().filter(x => estActive(x) && (!rucherId || x.rucherId === rucherId)).map(x => ({ ruche: x, e: ecartDans(m.get(x.id), r.jours) }))
+    .filter(a => a.e && a.e.kg <= -r.seuil && a.e.jours <= r.jours * 2 && a.e.last.date >= recent);
 }

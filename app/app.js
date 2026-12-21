@@ -5,11 +5,12 @@ import { routes } from './views.js';
 import { routesMiel } from './vues-miel.js';
 import { routesFactures } from './vues-factures.js';
 import { routesJournaux } from './vues-journaux.js';
+import { routesCourbes } from './vues-courbes.js';
 import { executer } from './assistant.js';
 import { h, toast } from './ui.js';
 
 const ecran = document.getElementById('ecran');
-Object.assign(routes, routesMiel, routesFactures, routesJournaux);
+Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes);
 let tour = 0, dernier = '';
 async function afficher() {
   const n = ++tour, [, nom = '', id] = location.hash.split('/');

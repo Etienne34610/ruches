@@ -73,6 +73,8 @@ export function interpreter(phrase) {
   const note = brut.match(/^\s*(?:note[rz]?|observations?|commentaires?)\b[\s:,]*(.+)$/i);
   if (note) return [{ type: 'note', texte: note[1] }];
 
+  const cb = t.match(/^(?:ouvrir |voir |afficher )?(?:la |les )?courbes?(?: de poids| des poids)?(?: de la ruche| de ruche| ruche)?(?: (\d+))?$/);
+  if (cb) return cb[1] ? [{ type: 'courbe', ruche: cb[1] }] : [{ type: 'journal', onglet: 'courbes' }];
   const jr = t.match(/^(?:ouvrir |voir |afficher )?(?:le |la )?(?:(?:journal|journaux|historique) (?:des |de |du )?(visites?|nourrissements?|traitements?|operations?|recoltes?)|(synthese(?: des actions)?|bilan des actions))$/);
   if (jr) return [{ type: 'journal', onglet: jr[2] ? 'synthese' : { v: 'visites', n: 'nourrissements', t: 'traitements', o: 'operations', r: 'recoltes' }[jr[1][0]] }];
   if (/^(?:nouvelle |une )?(vente|vendre|vendu|reservation|reserver)\b/.test(t)) return [{ type: 'vente', ...interpreterMiel(brut) }];
