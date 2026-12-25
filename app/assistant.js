@@ -8,9 +8,9 @@ import { brouillon, brouillons, validations, aller } from './views.js';
 import { toast } from './ui.js';
 
 const LIB = { couvain: 'couvain', miel: 'miel', pollen: 'pollen', batis: 'bâtis', gaufres: 'gaufrés', hausses: 'hausses', partitions: 'partitions',
-  oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales' };
-const page = () => location.hash.split('/')[1] || '';
-const idPage = () => ['ruche', 'visite', 'recolte', 'pesee', 'traitement', 'reine', 'essaim'].includes(page()) ? location.hash.split('/')[2] : null;
+  couvain: 'couvain', reserves: 'réserves', humeur: 'humeur', oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales' };
+const page = () => { const p = location.hash.split('/')[1] || ''; return p === 'tournee' ? 'visite' : p; };
+const idPage = () => ['ruche', 'visite', 'recolte', 'pesee', 'traitement', 'reine', 'essaim'].includes(location.hash.split('/')[1]) ? location.hash.split('/')[2] : null;
 
 export async function executer(phrase) {
   const retours = [];
@@ -85,7 +85,7 @@ export async function executer(phrase) {
       if (i.type === 'note') { b.notes = [b.notes, i.texte].filter(Boolean).join('. '); if (!retours.length) retours.push('Noté'); }
     }
     if (courant) {
-      const cible = '#/' + courant + (brouillons[courant].rucheId ? '/' + brouillons[courant].rucheId : '');
+      const cible = courant === 'visite' && location.hash.startsWith('#/tournee/') ? location.hash : '#/' + courant + (brouillons[courant].rucheId ? '/' + brouillons[courant].rucheId : '');
       aller(cible);
     }
     fin(retours);

@@ -132,6 +132,9 @@ export function interpreter(phrase) {
   if (/\borpheline\b/.test(t)) champ('statut', 'Orpheline');
   if (/\bcellules? royales?\b/.test(t)) champ('cellules', 'Oui');
   if ((m = t.match(/\b(?:force |colonie )(tres forte|forte|moyenne|faible)\b/))) champ('force', { 'tres forte': 'Très forte', forte: 'Forte', moyenne: 'Moyenne', faible: 'Faible' }[m[1]]);
+  if ((m = t.match(/\bcouvain (faible|normal|fort)\b/))) champ('couvain', { faible: 'Faible', normal: 'Normal', fort: 'Fort' }[m[1]]);
+  if ((m = t.match(/\breserves? (basses?|moyennes?|bonnes?)\b/))) champ('reserves', { ba: 'Basses', mo: 'Moyennes', bo: 'Bonnes' }[m[1].slice(0, 2)]);
+  if ((m = t.match(/\bhumeur (calme|nerveuse|agressive)\b/))) champ('humeur', { calme: 'Calme', nerveuse: 'Nerveuse', agressive: 'Agressive' }[m[1]]);
   const meteo = [['soleil|ensoleille|beau temps', 'Soleil'], ['nuageux|couvert|gris', 'Nuageux'], ['pluie|pluvieux', 'Pluie'], ['vent|venteux', 'Vent'], ['froid', 'Froid'], ['chaud', 'Chaud']]
     .find(([re]) => new RegExp(`\\b(${re})\\b`).test(t) && (/\b(meteo|temps)\b/.test(t) || t.split(' ').length <= 2));
   if (meteo) champ('meteo', meteo[1]);

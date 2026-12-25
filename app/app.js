@@ -6,11 +6,24 @@ import { routesMiel } from './vues-miel.js';
 import { routesFactures } from './vues-factures.js';
 import { routesJournaux } from './vues-journaux.js';
 import { routesCourbes } from './vues-courbes.js';
+import { routesRucher } from './vues-rucher.js';
 import { executer } from './assistant.js';
 import { h, toast } from './ui.js';
 
 const ecran = document.getElementById('ecran');
-Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes);
+// Barre de navigation : en bas sur téléphone, à gauche sur PC (les entrées « pc » n'y apparaissent que sur grand écran).
+const NAV = [['#/', '🏠', 'Accueil', ['']], ['#/ruches', '🐝', 'Ruches', ['ruches', 'ruche', 'editer', 'tournee']],
+  ['#/journaux', '🗂️', 'Journaux', ['journaux', 'corriger', 'courbes', 'pesee']], ['#/courbes', '📈', 'Courbes de poids', ['courbes'], 1],
+  ['#/miel', '🍯', 'Miel et ventes', ['miel', 'vente', 'pot', 'inventaire']], ['#/factures', '🧾', 'Factures et lots', ['factures', 'facture-nouvelle', 'facture', 'lots', 'lot', 'lot-nouveau', 'magasins', 'entreprise'], 1],
+  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/plus', '⋯', 'Plus', ['plus']], ['#/reglages', '⚙️', 'Réglages', ['reglages'], 1]];
+const nav = document.getElementById('nav');
+nav.append(...NAV.map(([href, ico, lib, , pc]) => h('a', { href, class: pc ? 'pc' : '' }, h('b', {}, ico), lib)));
+function marquerNav(nom) {
+  const mobile = NAV.findIndex(x => !x[4] && x[3].includes(nom)), pc = NAV.findIndex(x => x[3].includes(nom));
+  const m = mobile >= 0 ? mobile : NAV.findIndex(x => x[0] === '#/plus');
+  [...nav.children].forEach((a, i) => { a.classList.toggle('a', i === m); a.classList.toggle('apc', i === (pc >= 0 ? pc : m)); });
+}
+Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes, routesRucher);
 let tour = 0, dernier = '';
 async function afficher() {
   const n = ++tour, [, nom = '', id] = location.hash.split('/');
@@ -19,7 +32,7 @@ async function afficher() {
     const c = await (routes[nom] || routes[''])(id);
     if (n !== tour) return;
     ecran.replaceChildren(...[c].flat(9).filter(Boolean));
-    dernier = location.hash; scrollTo(0, y);
+    dernier = location.hash; scrollTo(0, y); marquerNav(nom);
   } catch (e) { console.error(e); ecran.replaceChildren(h('p', { class: 'alerte' }, 'Erreur : ' + e.message)); }
 }
 

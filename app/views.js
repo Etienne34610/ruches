@@ -3,6 +3,7 @@ import * as db from './db.js';
 import * as M from './model.js';
 import * as S from './sync.js';
 import * as V from './voice.js';
+import * as P from './miel.js';
 import { h, toast, bouton, lien, choix, compteur, saisie, liste, reduirePhoto, table } from './ui.js';
 
 export const brouillons = {};   // saisies en cours, remplies au doigt ou à la voix
@@ -22,13 +23,13 @@ const valider = async (nom, action, message, retour) => { await action(brouillon
 
 // Validation appelée par le bouton ou par la voix.
 export const validations = {
-  visite: () => { const id = brouillons.visite.rucheId; return valider('visite', M.enregistrerVisite, 'Visite enregistrée', '#/ruche/' + id); },
+  visite: () => { const id = brouillons.visite.rucheId; return valider('visite', M.enregistrerVisite, 'Visite enregistrée', location.hash.startsWith('#/tournee/') ? location.hash : '#/ruche/' + id); },
   recolte: () => { const id = brouillons.recolte.rucheId; return valider('recolte', M.enregistrerRecolte, 'Récolte enregistrée', '#/ruche/' + id); },
   traitement: () => valider('traitement', async b => {
-    const ids = b.tout ? M.ruches().filter(r => M.estActive(r) && r.rucherId === b.rucherId).map(r => r.id) : [b.rucheId].filter(Boolean);
+    const ids = b.ruches?.length ? b.ruches : b.tout ? M.ruches().filter(r => M.estActive(r) && r.rucherId === b.rucherId).map(r => r.id) : [b.rucheId].filter(Boolean);
     if (!ids.length) throw new Error('Choisissez une ruche, ou un rucher entier.');
     if (!b.produit) throw new Error('Choisissez le produit.');
-    const { tout, ajouts, ...d } = b;
+    const { tout, ajouts, ruches: _r, ...d } = b;
     await db.sauver(...ids.map(id => ({ ...d, id: undefined, type: 'traitement', rucheId: id, rucherId: db.lire(id).rucherId, quantite: M.num(b.quantite) })));
   }, 'Intervention enregistrée', '#/'),
   reine: () => { const id = brouillons.reine.rucheId; return valider('reine', async b => {
@@ -41,43 +42,60 @@ export const validations = {
 export const validerBtn = nom => h('div', { class: 'valider' }, bouton('✔ Enregistrer', validations[nom], 'principal'),
   bouton('Annuler', () => { delete brouillons[nom]; history.back(); }));
 
+const joursDepuis = d => d ? Math.floor((Date.now() - Date.parse(d)) / 864e5) : null;
+const euros = x => x.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+function signaux() {
+  const l = [];
+  M.alertesPoids().slice(0, 3).forEach(a => l.push({ n: 'r', href: '#/courbes/' + a.ruche.id, t: `⚠️ Baisse de poids : ruche ${a.ruche.numero}`, d: `${a.e.kg} kg en ${a.e.jours} j · ${M.rucher(a.ruche.rucherId)}` }));
+  const dus = db.liste('vente').filter(v => P.resteDu(v) > 0);
+  if (dus.length) l.push({ n: 'o', href: '#/miel', t: `💶 ${dus.length} vente(s) à encaisser`, d: `${euros(M.somme(dus, P.resteDu))} · la plus ancienne : ${Math.max(...dus.map(v => joursDepuis(v.date) ?? 0))} jours` });
+  const taches = db.liste('tache').filter(t => !t.fait).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  if (taches.length) l.push({ n: 'o', href: '#/taches', t: `✅ ${taches.length} tâche(s) à faire`, d: taches.slice(0, 2).map(t => t.texte).join(' · ') });
+  if (!l.length) l.push({ n: 'v', href: '#/journaux', t: '✔ Rien à signaler', d: 'Aucune alerte de poids, aucun impayé, aucune tâche.' });
+  return l.map(x => h('a', { class: 'signal ' + x.n, href: x.href }, h('b', {}, x.t), h('span', {}, x.d)));
+}
 function accueil() {
   const s = M.statistiques(), an = M.aujourdhui().slice(0, 4);
-  const taches = db.liste('tache').filter(t => !t.fait).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  const tuile = (v, l) => h('div', { class: 'tuile' }, h('b', {}, v), h('span', {}, l));
   const vide = !db.liste('ruche').length;
-  return [titre('Mon rucher'),
-    vide && carte(h('p', {}, 'Aucune donnée. Importez votre fichier « mes_donnees.json » ou créez votre premier rucher.'), lien('Importer mes données', '#/reglages', 'principal')),
-    h('div', { class: 'tuiles' }, tuile(s.colonies, 'colonies actives'), tuile(s.ruches, 'ruches enregistrées'), tuile(s.reines, 'reines suivies'),
-      tuile((s.parAnnee.find(x => x[0] === an)?.[1] || 0) + ' kg', 'récolte ' + an)),
-    (al => al.length > 0 && carte(h('h2', {}, '⚠️ Baisse de poids'), al.slice(0, 5).map(a => h('a', { class: 'ligne', href: '#/courbes/' + a.ruche.id }, h('b', { class: 'numero' }, a.ruche.numero),
-      h('span', {}, h('strong', {}, `${a.e.kg} kg en ${a.e.jours} j`), h('small', {}, M.rucher(a.ruche.rucherId)))))))(M.alertesPoids()),
-    h('div', { class: 'grille' }, lien('📋 Visite', '#/visite'), lien('⚖️ Pesée', '#/pesee'), lien('🍯 Récolte', '#/recolte'), lien('🐝 Essaim', '#/essaim'), lien('👑 Reine', '#/reine'),
-      lien('💊 Soin / Nourrir', '#/traitement'), lien('🔁 Opérations', '#/operations'), lien('🏺 Miel et ventes', '#/miel'), lien('🧾 Factures et lots', '#/factures'), lien('📦 Stocks et cire', '#/stocks'), lien('📊 Bilan', '#/bilan'),
-      lien('📍 Ruchers', '#/ruchers'), lien('✅ Tâches', '#/taches'), lien('🗂️ Journaux', '#/journaux'), lien('📓 Notes', '#/journal'), lien('⚙️ Réglages', '#/reglages')),
-    taches.length > 0 && carte(h('h2', {}, `À faire (${taches.length})`), taches.slice(0, 5).map(ligneTache))];
+  const gros = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
+  return [vide && carte(h('p', {}, 'Aucune donnée. Importez votre fichier « mes_donnees.json » ou créez votre premier rucher.'), lien('Importer mes données', '#/reglages', 'principal')),
+    h('h2', { class: 'rubrique' }, 'À surveiller'), ...signaux(),
+    h('h2', { class: 'rubrique' }, 'Au rucher'), lien('🐝 Visiter un rucher, ruche par ruche', '#/tournee', 'principal'),
+    h('div', { class: 'gros' }, gros('📋', 'Visite', '#/visite'), gros('⚖️', 'Pesée', '#/pesee'), gros('🍯', 'Récolte', '#/recolte'), gros('💊', 'Soin / nourrir', '#/traitement')),
+    h('p', { class: 'discret' }, `${s.colonies} colonies · ${s.reines} reines · ${s.parAnnee.find(x => x[0] === an)?.[1] || 0} kg récoltés en ${an}`)];
 }
 
-const filtre = { texte: '', rucher: null, tout: false };
+const filtre = { texte: '', rucher: null, tout: false, etat: new Map() };
 function listeRuches() {
-  const zone = h('div', {});
+  const zone = h('div', {}), alertes = new Set(M.alertesPoids().map(a => a.ruche.id));
+  const pastille = r => !M.estActive(r) ? 'g' : alertes.has(r.id) ? 'r' : (j => j == null || j > 21 ? 'o' : 'v')(joursDepuis(r.derniereVisite));
   const dessiner = () => {
-    const l = M.ruches().filter(r => (filtre.tout || M.estActive(r)) && (!filtre.rucher || r.rucherId === filtre.rucher)
-      && (!filtre.texte || String(r.numero).startsWith(filtre.texte)));
-    zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ruche(s)`), ...l.slice(0, 100).map(r => h('a', { class: 'ligne', href: '#/ruche/' + r.id },
-      h('b', { class: 'numero' }, r.numero), h('span', {}, h('strong', {}, `${r.statut || 'Statut à préciser'}`), h('small', {}, `${M.rucher(r.rucherId)} · ${r.modele || '?'}`)))),
-      l.length > 100 ? h('p', {}, 'Affinez avec le numéro ou le rucher.') : '');
+    const l = M.ruches().filter(r => (filtre.tout || M.estActive(r)) && (!filtre.rucher || r.rucherId === filtre.rucher) && (!filtre.texte || String(r.numero).includes(filtre.texte)));
+    const groupes = new Map();
+    l.forEach(r => { const k = r.rucherId || ''; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(r); });
+    const dflt = l.length <= 60 || !!filtre.texte || !!filtre.rucher;
+    zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ruche(s) · `, h('i', { class: 'pt v' }), ' à jour ', h('i', { class: 'pt o' }), ' à visiter ', h('i', { class: 'pt r' }), ' alerte ', h('i', { class: 'pt g' }), ' inactive'),
+      ...[...groupes.keys()].sort((a, b) => M.rucher(a).localeCompare(M.rucher(b), 'fr')).flatMap(k => {
+        const g = groupes.get(k), ouvert = filtre.etat.has(k) ? filtre.etat.get(k) : dflt, na = g.filter(r => alertes.has(r.id)).length;
+        return [h('button', { type: 'button', class: 'groupe', 'aria-expanded': String(ouvert), onclick: () => { filtre.etat.set(k, !ouvert); dessiner(); } },
+          h('b', {}, `${ouvert ? '▾' : '▸'} ${M.rucher(k)}`), h('small', {}, `${g.length} ruche(s)${na ? ` · ${na} alerte(s)` : ''}`)),
+          ...(ouvert ? g.slice(0, 150).map(r => { const j = joursDepuis(r.derniereVisite);
+            return h('a', { class: 'ligne', href: '#/ruche/' + r.id }, h('b', { class: 'numero' }, r.numero),
+              h('span', {}, h('strong', {}, r.statut || 'Statut à préciser'), h('small', {}, `${r.modele || '?'} · ${j == null ? 'jamais visitée' : j === 0 ? 'visitée aujourd’hui' : `visitée il y a ${j} j`}${alertes.has(r.id) ? ' · ⚠️ poids' : ''}`)),
+              h('i', { class: 'pt ' + pastille(r), 'aria-hidden': 'true' })); }) : []),
+          ...(ouvert && g.length > 150 ? [h('p', {}, 'Affinez avec la recherche.')] : [])]; }));
   };
-  const i = h('input', { type: 'search', inputmode: 'numeric', placeholder: 'Numéro de ruche', value: filtre.texte, 'aria-label': 'Numéro de ruche', oninput: () => { filtre.texte = i.value.trim(); dessiner(); } });
+  const i = h('input', { type: 'search', placeholder: '🔍 Numéro de ruche', value: filtre.texte, 'aria-label': 'Numéro de ruche', oninput: () => { filtre.texte = i.value.trim(); dessiner(); } });
   dessiner();
-  return [titre('Ruches'), lien('+ Nouvelle ruche / ruchette / RBC', '#/editer', 'principal'), i,
-    liste(filtre, 'rucher', 'Rucher', optRuchers(), dessiner),
-    choix(filtre, 'tout', 'Afficher', [[false, 'Actives'], [true, 'Toutes']], () => { filtre.tout = !!filtre.tout; dessiner(); }), zone];
+  return [h('div', { class: 'entete-liste' }, titre('Ruches'), h('a', { class: 'bouton pc-seul', href: '#/editer' }, '+ Nouvelle ruche / ruchette / RBC')), i,
+    choix(filtre, 'rucher', 'Rucher', optRuchers(), dessiner),
+    choix(filtre, 'tout', 'Afficher', [[false, 'Actives'], [true, 'Toutes']], () => { filtre.tout = !!filtre.tout; dessiner(); }), zone,
+    h('a', { class: 'fab', href: '#/editer', 'aria-label': 'Nouvelle ruche' }, '+')];
 }
 
 export function descriptif(e) {
   if (e.type === 'visite') return ['Visite', [e.meteo, e.temperature != null && e.temperature !== '' && e.temperature + ' °C', e.oeufs && 'œufs : ' + e.oeufs,
-    e.reineVue && 'reine vue : ' + e.reineVue, e.force, e.cellules && 'cellules royales',
+    e.reineVue && 'reine vue : ' + e.reineVue, e.couvain && 'couvain ' + e.couvain, e.reserves && 'réserves ' + e.reserves, e.humeur && 'humeur ' + e.humeur, e.force, e.cellules && 'cellules royales',
     ...Object.entries(M.CADRES).map(([k, n]) => M.num(e[k]) != null && `${n} : ${e[k]}`),
     ...Object.entries(e.ajouts || {}).map(([k, v]) => v && `${v > 0 ? '+' : ''}${v} ${k}`), e.notes].filter(Boolean).join(' · ')];
   if (e.type === 'pesee') return ['Pesée', `${e.poids} kg ${M.texteVariation(M.variation(e)) ? '(' + M.texteVariation(M.variation(e)) + ')' : ''} ${e.notes || ''}`];
@@ -160,8 +178,10 @@ function traitement(id) {
     ...(b.categorie === 'Sanitaire' ? [saisie(b, 'lot', 'N° de lot'), saisie(b, 'dateFin', 'Date de fin / retrait', 'date')] : []));
   dessiner();
   return [titre('Soin / Nourrissement'), choix(b, 'categorie', 'Nature', ['Sanitaire', 'Nourrissement'], dessiner),
-    choix(b, 'tout', 'Portée', [[false, 'Une ruche'], [true, 'Rucher entier']], () => aller(location.hash)),
-    b.tout ? liste(b, 'rucherId', 'Rucher', optRuchers()) : liste(b, 'rucheId', 'Ruche', optRuches()),
+    ...(b.ruches?.length ? [carte(h('b', {}, `Appliqué à ${b.ruches.length} ruche(s) : `), b.ruches.map(i => db.lire(i)?.numero).join(', '),
+      bouton('Changer', () => { delete b.ruches; aller(location.hash); }, 'petit'))] : [
+      choix(b, 'tout', 'Portée', [[false, 'Une ruche'], [true, 'Rucher entier']], () => aller(location.hash)),
+      b.tout ? liste(b, 'rucherId', 'Rucher', optRuchers()) : liste(b, 'rucheId', 'Ruche', optRuches())]),
     saisie(b, 'date', 'Date', 'date'), zone, saisie(b, 'notes', 'Remarque'), validerBtn('traitement')];
 }
 function reine(id) {
