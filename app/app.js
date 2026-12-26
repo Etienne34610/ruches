@@ -7,15 +7,15 @@ import { routesFactures } from './vues-factures.js';
 import { routesJournaux } from './vues-journaux.js';
 import { routesCourbes } from './vues-courbes.js';
 import { routesRucher } from './vues-rucher.js';
+import { routesDocuments } from './vues-documents.js';
 import { executer } from './assistant.js';
 import { h, toast } from './ui.js';
 
 const ecran = document.getElementById('ecran');
 // Barre de navigation : en bas sur téléphone, à gauche sur PC (les entrées « pc » n'y apparaissent que sur grand écran).
 const NAV = [['#/', '🏠', 'Accueil', ['']], ['#/ruches', '🐝', 'Ruches', ['ruches', 'ruche', 'editer', 'tournee']],
-  ['#/journaux', '🗂️', 'Journaux', ['journaux', 'corriger', 'courbes', 'pesee']], ['#/courbes', '📈', 'Courbes de poids', ['courbes'], 1],
-  ['#/miel', '🍯', 'Miel et ventes', ['miel', 'vente', 'pot', 'inventaire']], ['#/factures', '🧾', 'Factures et lots', ['factures', 'facture-nouvelle', 'facture', 'lots', 'lot', 'lot-nouveau', 'magasins', 'entreprise'], 1],
-  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/plus', '⋯', 'Plus', ['plus']], ['#/reglages', '⚙️', 'Réglages', ['reglages'], 1]];
+  ['#/journaux', '🗂️', 'Journaux', ['journaux', 'corriger', 'courbes', 'pesee']], ['#/miel', '🍯', 'Miel et ventes', ['miel', 'vente', 'pot', 'inventaire']], ['#/factures', '🧾', 'Factures et lots', ['factures', 'facture-nouvelle', 'facture', 'lots', 'lot', 'lot-nouveau', 'magasins', 'entreprise'], 1],
+  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/documents', '📑', 'Documents officiels', ['documents', 'doc'], 1], ['#/plus', '⋯', 'Plus', ['plus']], ['#/reglages', '⚙️', 'Réglages', ['reglages'], 1]];
 const nav = document.getElementById('nav');
 nav.append(...NAV.map(([href, ico, lib, , pc]) => h('a', { href, class: pc ? 'pc' : '' }, h('b', {}, ico), lib)));
 function marquerNav(nom) {
@@ -23,7 +23,7 @@ function marquerNav(nom) {
   const m = mobile >= 0 ? mobile : NAV.findIndex(x => x[0] === '#/plus');
   [...nav.children].forEach((a, i) => { a.classList.toggle('a', i === m); a.classList.toggle('apc', i === (pc >= 0 ? pc : m)); });
 }
-Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes, routesRucher);
+Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes, routesRucher, routesDocuments);
 let tour = 0, dernier = '';
 async function afficher() {
   const n = ++tour, [, nom = '', id] = location.hash.split('/');

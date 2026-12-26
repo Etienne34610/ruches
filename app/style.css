@@ -89,3 +89,12 @@ footer{bottom:58px;padding-bottom:8px}
 .trois .champ{margin:4px 0}.trois .titre{margin-bottom:2px}.trois .puce{min-height:48px}
 .grosnum{margin-top:2px}.grosnum span{font-size:38px}
 .signal{padding:10px 12px;margin:6px 0}.gros>a{min-height:84px}
+
+/* v9 : documents officiels */
+.defile{overflow-x:auto}.doc-table{border-collapse:collapse;width:100%;background:#fff;margin:6px 0 14px}
+.doc-table th,.doc-table td{border:1px solid #1d3557;padding:6px 8px;font-size:14px;text-align:left;vertical-align:top}
+.doc-table th{background:#eef2f7;color:#1d3557}.doc-table tr.cat th{background:#dfe7f1}.doc-table.identite th{width:30%}
+.doc h1{color:#1d3557}.doc h2{color:#1d3557;font-size:18px}.doc h3{font-size:15px;margin:12px 0 2px}
+.doc-page{background:#fff;border:1px solid var(--bord);border-radius:12px;padding:14px;margin:14px 0}
+.barre-doc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.barre-doc .principal{width:auto}
+@media print{.doc-page{border:0;padding:0;margin:0;page-break-after:always;break-after:page}.doc-table th,.doc-table td{font-size:9.5pt}.doc-table tr{break-inside:avoid}.doc-table thead{display:table-header-group}.barre-doc{display:none!important}}

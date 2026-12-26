@@ -60,7 +60,7 @@ function entreprise() {
   soc ||= { ...F.societe() };
   const s = soc, ici = localStorage.getItem('facturation') === '1';
   return [titre('Mon entreprise'), saisie(s, 'nom', 'Nom et prénom ou raison sociale'), choix(s, 'ei', 'Entrepreneur individuel (mention « EI »)', [[true, 'Oui'], [false, 'Non']]),
-    saisie(s, 'adresse', 'Adresse', 'zone'), saisie(s, 'siret', 'SIRET'), saisie(s, 'complement', 'Forme juridique, capital, RCS (si société)'), saisie(s, 'tel', 'Téléphone'), saisie(s, 'email', 'E-mail'),
+    saisie(s, 'adresse', 'Adresse', 'zone'), saisie(s, 'siret', 'SIRET'), saisie(s, 'napi', 'Numéro d’apiculteur (NAPI)'), saisie(s, 'complement', 'Forme juridique, capital, RCS (si société)'), saisie(s, 'tel', 'Téléphone'), saisie(s, 'email', 'E-mail'),
     choix(s, 'regime', 'Régime de TVA (à confirmer avec votre comptable)', F.REGIMES, () => aller('#/entreprise')),
     s.regime === 'assujetti' ? [saisie(s, 'tvaIntra', 'Mon n° de TVA'), compteur(s, 'taux', 'Taux de TVA du miel (%)', { pas: 0.5 })] : saisie(s, 'mention', 'Mention TVA imprimée'),
     saisie(s, 'iban', 'IBAN'), compteur(s, 'delai', 'Délai de paiement (jours, 60 maximum)', { pas: 5 }), saisie(s, 'penalites', 'Pénalités de retard', 'zone'), saisie(s, 'escompte', 'Escompte'),

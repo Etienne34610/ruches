@@ -107,6 +107,6 @@ function tournee(id) {
 function plus() {
   const g = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
   return [h('h1', {}, 'Plus'), h('div', { class: 'gros' }, g('🐝', 'Essaim', '#/essaim'), g('👑', 'Reine', '#/reine'), g('🔁', 'Opérations', '#/operations'), g('📦', 'Stocks et cire', '#/stocks'),
-    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'Tâches', '#/taches'), g('📓', 'Notes', '#/journal'), g('📈', 'Courbes de poids', '#/courbes'), g('⚙️', 'Réglages', '#/reglages'))];
+    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'Tâches', '#/taches'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
 }
 export const routesRucher = { tournee, plus };

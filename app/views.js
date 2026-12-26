@@ -46,7 +46,7 @@ const joursDepuis = d => d ? Math.floor((Date.now() - Date.parse(d)) / 864e5) : 
 const euros = x => x.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 function signaux() {
   const l = [];
-  M.alertesPoids().slice(0, 3).forEach(a => l.push({ n: 'r', href: '#/courbes/' + a.ruche.id, t: `⚠️ Baisse de poids : ruche ${a.ruche.numero}`, d: `${a.e.kg} kg en ${a.e.jours} j · ${M.rucher(a.ruche.rucherId)}` }));
+  M.alertesPoids().slice(0, 3).forEach(a => l.push({ n: 'r', href: '#/journaux/pesees', t: `⚠️ Baisse de poids : ruche ${a.ruche.numero}`, d: `${a.e.kg} kg en ${a.e.jours} j · ${M.rucher(a.ruche.rucherId)}` }));
   const dus = db.liste('vente').filter(v => P.resteDu(v) > 0);
   if (dus.length) l.push({ n: 'o', href: '#/miel', t: `💶 ${dus.length} vente(s) à encaisser`, d: `${euros(M.somme(dus, P.resteDu))} · la plus ancienne : ${Math.max(...dus.map(v => joursDepuis(v.date) ?? 0))} jours` });
   const taches = db.liste('tache').filter(t => !t.fait).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -122,7 +122,7 @@ function fiche(id) {
       h('p', { class: 'discret' }, `Dernière visite : ${M.dateFr(r.derniereVisite)} · Origine : ${r.origine || '—'} · Créée : ${M.dateFr(r.dateCreation)}`),
       r.aVerifier && h('p', { class: 'alerte' }, 'À vérifier : ' + r.aVerifier)),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
-      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('📈 Courbe', '#/courbes/' + id), lien('💊 Soin', '#/traitement/' + id), lien('✏️ Modifier', '#/editer/' + id)),
+      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('✏️ Modifier', '#/editer/' + id)),
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
       return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
       lien('Toutes les pesées', '#/journaux/pesees', 'petit')),
