@@ -32,8 +32,8 @@ function lignesSoins(a) {
 export function registre(a) {
   const soc = F.societe(), soins = lignesSoins(a);
   const depl = db.liste('operation').filter(o => o.nature === 'Déplacement' && dansAnnee(a)(o)).sort(parDate);
-  const deplacements = grouper(depl, o => o.date + '|' + o.detail).map(g => { const [d, f] = (g[0].detail || '').split(' → ');
-    return { date: g[0].date, depart: d || '—', arrivee: f || '—', nb: g.length, refs: refs(g.map(x => x.rucheId)) }; });
+  const deplacements = grouper(depl, o => o.date + '|' + o.detail + '|' + (o.motif || '')).map(g => { const [d, f] = (g[0].detail || '').split(' → ');
+    return { date: g[0].date, depart: d || '—', arrivee: f || '—', motif: g[0].motif || '', nb: g.length, refs: refs(g.map(x => x.rucheId)) }; });
   const ids = new Set([...db.liste('rucher').filter(r => db.liste('ruche').some(x => x.rucherId === r.id)).map(r => r.id), ...soins.map(s => s.rucherId)]);
   const ruchers = [...ids].map(id => ({ id, nom: nomRucher(id), commune: db.lire(id)?.commune || '', soins: soins.filter(s => s.rucherId === id) })).sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
   return { annee: a, soc, ruchers, comptages: soins.filter(s => s.genre === 'comptage'), medic: soins.filter(s => s.genre === 'soin'), nourrissements: soins.filter(s => s.genre === 'nourrissement'), deplacements, nbInterventions: soins.length };

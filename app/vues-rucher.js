@@ -56,6 +56,7 @@ function ecranLot(id, ids, faites) {
     h('section', { class: 'carte' }, h('h2', {}, `Pour les ${n} ruche(s) cochée(s)`),
       bouton('💊 Soin / nourrissement', () => { if (!n) throw new Error('Cochez au moins une ruche.'); delete brouillons.traitement;
         const b = brouillon('traitement', null, { categorie: 'Sanitaire' }); b.ruches = ids.filter(r => sel.has(r.id)).map(r => r.id); b.rucherId = id; aller('#/traitement'); }),
+      bouton('🚚 Déplacer les ruches cochées', () => { if (!n) throw new Error('Cochez au moins une ruche.'); dep.ruches = new Set(ids.filter(r => sel.has(r.id)).map(r => r.id)); dep.source = id; aller('#/deplacer'); }),
       h('h2', {}, 'Même constat pour toutes'), choixRapides(tour.commun),
       bouton(`✔ Enregistrer une visite pour ${n} ruche(s)`, async () => {
         if (!n) throw new Error('Cochez au moins une ruche.');
@@ -107,6 +108,42 @@ function tournee(id) {
 function plus() {
   const g = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
   return [h('h1', {}, 'Plus'), h('div', { class: 'gros' }, g('🐝', 'Essaim', '#/essaim'), g('👑', 'Reine', '#/reine'), g('🔁', 'Opérations', '#/operations'), g('📦', 'Stocks et cire', '#/stocks'),
-    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'Tâches', '#/taches'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
+    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'Tâches', '#/taches'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
 }
-export const routesRucher = { tournee, plus };
+
+// ---- Déplacer des ruches (transhumance, hivernage, stockage…) ----
+const dep = { ruches: new Set(), source: null, dest: null, nouveau: {}, motif: null, date: null };
+function deplacer(id) {
+  if (id && db.lire(id)) { dep.ruches = new Set([id]); dep.source = db.lire(id).rucherId; }
+  dep.date ||= M.aujourdhui();
+  const maj = () => aller('#/deplacer'), lesRuchers = ruchersTries();
+  const sources = M.ruches().filter(r => M.estActive(r) && (!dep.source || r.rucherId === dep.source));
+  const n = dep.ruches.size, nom = dep.dest ? M.rucher(dep.dest) : dep.nouveau.nom?.trim();
+  return [h('h1', {}, 'Déplacer des ruches'), h('p', { class: 'discret' }, 'Transhumance, hivernage, stockage : une ligne datée est ajoutée à l’historique de chaque ruche.'),
+    h('section', { class: 'carte' }, h('h2', {}, '1. Quelles ruches ?'),
+      choix(dep, 'source', 'Rucher de départ', lesRuchers.map(r => [r.id, r.nom]), maj),
+      h('div', { class: 'deux' }, bouton('Tout cocher', () => { sources.forEach(r => dep.ruches.add(r.id)); maj(); }, 'petit'), bouton('Tout décocher', () => { dep.ruches.clear(); maj(); }, 'petit')),
+      ...sources.slice(0, 200).map(r => h('label', { class: 'case' }, h('input', { type: 'checkbox', checked: dep.ruches.has(r.id), 'aria-label': 'Ruche ' + r.numero,
+        onchange: ev => { ev.target.checked ? dep.ruches.add(r.id) : dep.ruches.delete(r.id); maj(); } }), h('span', {}, `Ruche ${r.numero}`, h('small', { class: 'discret' }, ` · ${M.rucher(r.rucherId)}`)))),
+      n > 0 && h('p', { class: 'discret' }, `${n} ruche(s) choisie(s) : ${[...dep.ruches].map(i => db.lire(i)?.numero).join(', ')}`)),
+    h('section', { class: 'carte' }, h('h2', {}, '2. Où ?'), choix(dep, 'dest', 'Rucher d’arrivée', lesRuchers.map(r => [r.id, r.nom + (r.stockage ? ' (stockage)' : '')]), maj),
+      !dep.dest && h('details', {}, h('summary', {}, '+ Nouveau rucher'), saisie(dep.nouveau, 'nom', 'Nom du rucher'), saisie(dep.nouveau, 'commune', 'Commune'),
+        choix(dep.nouveau, 'stockage', 'Rucher de stockage ?', [[true, 'Oui'], [false, 'Non']]))),
+    h('section', { class: 'carte' }, h('h2', {}, '3. Pourquoi, quand ?'), choix(dep, 'motif', 'Motif', M.MOTIFS_DEPLACEMENT), saisie(dep, 'date', 'Date', 'date')),
+    bouton(`✔ Déplacer ${n} ruche(s)${nom ? ' vers ' + nom : ''}`, async () => {
+      let dest = dep.dest;
+      if (!dest && dep.nouveau.nom?.trim()) { const r = { type: 'rucher', id: db.uid(), nom: dep.nouveau.nom.trim(), commune: dep.nouveau.commune || '', stockage: !!dep.nouveau.stockage }; await db.sauver(r); dest = r.id; }
+      const k = await M.deplacer({ ruches: [...dep.ruches], rucherId: dest, date: dep.date, motif: dep.motif });
+      toast(`${k} ruche(s) déplacée(s)`); Object.assign(dep, { ruches: new Set(), source: null, dest: null, nouveau: {}, motif: null, date: null }); aller('#/ruches'); }, 'principal')];
+}
+// Appelée par la voix : « déplace les ruches 5 et 6 vers Noyers ». On prépare l'écran, la validation reste un geste volontaire.
+const sansAccent = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export function preparerDeplacement(numeros, nomRucher) {
+  const ruches = numeros.map(n => M.rucheParNumero(n) || (() => { throw new Error(`Ruche ${n} introuvable.`); })());
+  const cible = ruchersTries().find(r => sansAccent(r.nom).includes(sansAccent(nomRucher)) || sansAccent(nomRucher).includes(sansAccent(r.nom)));
+  if (!cible) throw new Error(`Rucher « ${nomRucher} » introuvable.`);
+  Object.assign(dep, { ruches: new Set(ruches.map(r => r.id)), source: null, dest: cible.id, date: M.aujourdhui() });
+  aller('#/deplacer');
+  return `Déplacement vers ${cible.nom} : touchez « Déplacer » pour confirmer`;
+}
+export const routesRucher = { tournee, plus, deplacer };

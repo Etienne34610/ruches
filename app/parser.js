@@ -77,6 +77,8 @@ export function interpreter(phrase) {
   if (cb) return cb[1] ? [{ type: 'courbe', ruche: cb[1] }] : [{ type: 'journal', onglet: 'courbes' }];
   const jr = t.match(/^(?:ouvrir |voir |afficher )?(?:le |la )?(?:(?:journal|journaux|historique) (?:des |de |du )?(visites?|nourrissements?|traitements?|operations?|recoltes?)|(synthese(?: des actions)?|bilan des actions))$/);
   if (jr) return [{ type: 'journal', onglet: jr[2] ? 'synthese' : { v: 'visites', n: 'nourrissements', t: 'traitements', o: 'operations', r: 'recoltes' }[jr[1][0]] }];
+  const dp = t.match(/^(?:deplacer|deplace|transferer|transfere|transhumer|transhume)\s+(?:les |la |le )?ruches?\s+([\d ,et]+?)\s+(?:vers|a|au|dans|sur)\s+(?:le |la |l'|l )?(?:rucher\s+)?(.+)$/);
+  if (dp) return [{ type: 'deplacement', ruches: dp[1].match(/\d+/g) || [], rucher: dp[2].trim() }];
   if (/^(?:nouvelle |une )?(vente|vendre|vendu|reservation|reserver)\b/.test(t)) return [{ type: 'vente', ...interpreterMiel(brut) }];
   if (/\b(mise|mettre|mis) en pots?\b/.test(t)) return [{ type: 'pot', ...interpreterMiel(brut) }];
   if (/^(ouvrir |voir |afficher )?(le )?(stocks? (de |du )?miel|miel et ventes?|ventes)$/.test(t)) return [{ type: 'miel' }];

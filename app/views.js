@@ -122,7 +122,7 @@ function fiche(id) {
       h('p', { class: 'discret' }, `Dernière visite : ${M.dateFr(r.derniereVisite)} · Origine : ${r.origine || '—'} · Créée : ${M.dateFr(r.dateCreation)}`),
       r.aVerifier && h('p', { class: 'alerte' }, 'À vérifier : ' + r.aVerifier)),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
-      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('✏️ Modifier', '#/editer/' + id)),
+      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('🚚 Déplacer', '#/deplacer/' + id), lien('✏️ Modifier', '#/editer/' + id)),
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
       return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
       lien('Toutes les pesées', '#/journaux/pesees', 'petit')),
@@ -250,11 +250,11 @@ function comptes() {
 function ruchers() {
   const n = {};
   return [titre('Ruchers'), optRuchers().map(([id, nom]) => { const l = M.ruches().filter(r => r.rucherId === id && M.estActive(r)), r = db.lire(id);
-    return carte(h('h2', {}, nom), h('p', {}, `${l.length} colonie(s) active(s)${r.commune ? ' · ' + r.commune : ''}`),
+    return carte(h('h2', {}, nom + (r.stockage ? ' (stockage)' : '')), h('p', {}, `${l.length} colonie(s) active(s)${r.commune ? ' · ' + r.commune : ''}`),
       bouton('Voir les ruches', () => { filtre.rucher = id; filtre.texte = ''; aller('#/ruches'); }),
       r.latitude && h('a', { class: 'bouton', href: `https://www.openstreetmap.org/?mlat=${r.latitude}&mlon=${r.longitude}#map=16/${r.latitude}/${r.longitude}`, target: '_blank', rel: 'noopener' }, 'Carte'),
       bouton('📍 Enregistrer ma position ici', () => new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(async p => { await db.sauver({ ...db.lire(id), latitude: p.coords.latitude, longitude: p.coords.longitude }); toast('Position enregistrée'); aller('#/ruchers'); ok(); }, () => ko(new Error('Position indisponible')))))); }),
-    carte(h('h2', {}, 'Nouveau rucher'), saisie(n, 'nom', 'Nom'), saisie(n, 'commune', 'Commune'),
+    carte(h('h2', {}, 'Nouveau rucher'), saisie(n, 'nom', 'Nom'), saisie(n, 'commune', 'Commune'), choix(n, 'stockage', 'Rucher de stockage (ruches hors saison) ?', [[true, 'Oui'], [false, 'Non']]),
       bouton('Créer', async () => { if (!n.nom?.trim()) throw new Error('Nom obligatoire.'); await db.sauver({ ...n, type: 'rucher', nom: n.nom.trim() }); aller('#/ruchers'); }, 'principal'))];
 }
 function ligneTache(t) {

@@ -13,7 +13,7 @@ import { h, toast } from './ui.js';
 
 const ecran = document.getElementById('ecran');
 // Barre de navigation : en bas sur téléphone, à gauche sur PC (les entrées « pc » n'y apparaissent que sur grand écran).
-const NAV = [['#/', '🏠', 'Accueil', ['']], ['#/ruches', '🐝', 'Ruches', ['ruches', 'ruche', 'editer', 'tournee']],
+const NAV = [['#/', '🏠', 'Accueil', ['']], ['#/ruches', '🐝', 'Ruches', ['ruches', 'ruche', 'editer', 'tournee', 'deplacer']],
   ['#/journaux', '🗂️', 'Journaux', ['journaux', 'corriger', 'courbes', 'pesee']], ['#/miel', '🍯', 'Miel et ventes', ['miel', 'vente', 'pot', 'inventaire']], ['#/factures', '🧾', 'Factures et lots', ['factures', 'facture-nouvelle', 'facture', 'lots', 'lot', 'lot-nouveau', 'magasins', 'entreprise'], 1],
   ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/documents', '📑', 'Documents officiels', ['documents', 'doc'], 1], ['#/plus', '⋯', 'Plus', ['plus']], ['#/reglages', '⚙️', 'Réglages', ['reglages'], 1]];
 const nav = document.getElementById('nav');

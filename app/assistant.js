@@ -6,6 +6,7 @@ import { interpreter, interpreterMiel } from './parser.js';
 import * as P from './miel.js';
 import { brouillon, brouillons, validations, aller } from './views.js';
 import { toast } from './ui.js';
+import { preparerDeplacement } from './vues-rucher.js';
 
 const LIB = { couvain: 'couvain', miel: 'miel', pollen: 'pollen', batis: 'bâtis', gaufres: 'gaufrés', hausses: 'hausses', partitions: 'partitions',
   couvain: 'couvain', reserves: 'réserves', humeur: 'humeur', oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales' };
@@ -36,6 +37,7 @@ export async function executer(phrase) {
         await validations[courant](); return;
       }
       if (i.type === 'annuler') { if (courant) delete brouillons[courant]; aller('#/'); retours.push('Saisie annulée'); courant = null; break; }
+      if (i.type === 'deplacement') return fin([preparerDeplacement(i.ruches, i.rucher)]);
       if (i.type === 'courbe') { aller('#/courbes/' + trouver(i.ruche)); return fin(['Courbe de la ruche ' + i.ruche]); }
       if (i.type === 'journal') { aller(i.onglet === 'courbes' ? '#/courbes' : '#/journaux/' + i.onglet); return fin(['Journal']); }
       if (i.type === 'miel') { aller('#/miel'); return fin(['Stock de miel : ' + P.totalKg() + ' kilos']); }

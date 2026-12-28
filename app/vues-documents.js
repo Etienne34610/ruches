@@ -72,7 +72,7 @@ function pageRegistre(a) {
     h('section', { class: 'doc-page' }, h('h2', {}, 'Comptage varroa (chronologique)'), tabSoins(r.comptages, ['Date', 'Rucher', 'Type d’intervention', 'Moyenne du comptage', 'Nombre de ruches', 'Référence des ruches', 'Réalisé par'], s => [dateFr(s.date), s.rucher, s.produit, s.moyenne, s.nb, s.refs, soc.nom || ''])),
     h('section', { class: 'doc-page' }, h('h2', {}, 'Fiche sanitaire et soins (chronologique)'), tabSoins(r.medic, ['Date', 'Rucher', 'Type d’intervention', 'N° de lot', 'Nombre de ruches', 'Référence des ruches', 'Commentaires', 'Réalisé par'], s => [dateFr(s.date), s.rucher, s.produit, s.lot, s.nb, s.refs, s.commentaires, soc.nom || ''])),
     h('section', { class: 'doc-page' }, h('h2', {}, 'Fiche nourrissement des colonies (chronologique)'), tabSoins(r.nourrissements, ['Date', 'Rucher', 'Nourrissement', 'N° de lot', 'Nombre de ruches', 'Référence des ruches', 'Commentaires', 'Réalisé par'], s => [dateFr(s.date), s.rucher, s.produit, s.lot, s.nb, s.refs, s.commentaires, soc.nom || ''])),
-    h('section', { class: 'doc-page' }, h('h2', {}, 'Déplacement des ruches (chronologique)'), tab(['Date', 'Rucher départ', 'Rucher d’arrivé', 'Nombre de ruches', 'Référence des ruches', 'Réalisé par'], r.deplacements.map(d => [dateFr(d.date), d.depart, d.arrivee, d.nb, d.refs, s.nom || '']), { message: 'Aucun déplacement' })));
+    h('section', { class: 'doc-page' }, h('h2', {}, 'Déplacement des ruches (chronologique)'), tab(['Date', 'Rucher départ', 'Rucher d’arrivée', 'Motif', 'Nombre de ruches', 'Référence des ruches', 'Réalisé par'], r.deplacements.map(d => [dateFr(d.date), d.depart, d.arrivee, d.motif, d.nb, d.refs, s.nom || '']), { message: 'Aucun déplacement' })));
 }
 
 function doc(cle) {

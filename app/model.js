@@ -51,6 +51,17 @@ export async function creerRuche(d) {
   return r;
 }
 
+export const MOTIFS_DEPLACEMENT = ['Transhumance', 'Retour de transhumance', 'Hivernage', 'Stockage', 'Réorganisation'];
+// Déplace plusieurs ruches vers un rucher ; une ligne d'historique datée par ruche.
+export async function deplacer({ ruches, rucherId, date = aujourdhui(), motif }) {
+  if (!ruches?.length) throw new Error('Choisissez au moins une ruche.');
+  if (!db.lire(rucherId)) throw new Error('Choisissez le rucher d’arrivée.');
+  const a = ruches.map(id => db.lire(id)).filter(r => r && r.rucherId !== rucherId);
+  if (!a.length) throw new Error('Ces ruches sont déjà dans ce rucher.');
+  await db.sauver(...a.flatMap(r => [{ ...r, rucherId }, { ...op(r.id, 'Déplacement', `${rucher(r.rucherId)} → ${rucher(rucherId)}`, date), rucherId, motif: motif || null }]));
+  return a.length;
+}
+
 // Modification d'une ruche avec trace des déplacements, changements de contenant et de partitions.
 export async function modifierRuche(id, champs, date = aujourdhui()) {
   const a = db.lire(id), n = { ...a, ...champs };
@@ -195,7 +206,7 @@ export function statistiques() {
 }
 
 // ---- Correction des saisies ----
-export const VERSION_APP = '9 · 26/12/2026';
+export const VERSION_APP = '10 · 28/12/2026';
 const ARTICLE_AJOUT = { batis: 'Cadres bâtis', gaufres: 'Cadres gaufrés', hausses: 'Hausses', partitions: 'Partitions' };
 const CLES_COMPTEURS = [...Object.keys(CADRES), 'hausses', 'partitions'];
 const derniereDate = (rucheId, sauf) => db.liste('visite').filter(v => v.rucheId === rucheId && v.id !== sauf).map(v => v.date).filter(Boolean).sort().pop() || null;
