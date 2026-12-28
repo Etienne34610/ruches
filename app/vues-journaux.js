@@ -4,11 +4,15 @@ import * as M from './model.js';
 import { h, toast, bouton, lien, choix, compteur, saisie, liste, table } from './ui.js';
 import { aller, descriptif, brouillon, brouillons, validations, validerBtn } from './views.js';
 import * as V from './voice.js';
+import * as P from './pilotage.js';
 
-const ONGLETS = [['synthese', 'Synthèse'], ['visites', 'Visites'], ['nourrissements', 'Nourrissements'], ['traitements', 'Traitements'], ['pesees', 'Pesées'], ['courbes', 'Courbes'], ['operations', 'Opérations'], ['recoltes', 'Récoltes']];
+const ONGLETS = [['situation', 'Situation'], ['activite', 'Activité'], ['courbes', 'Courbes'], ['bilan', 'Bilan']];
+const TYPES = [['tout', 'Tout'], ['visites', '📋 Visites'], ['controles', '👁 Contrôles'], ['nourrissements', '🍬 Nourrissements'], ['traitements', '💊 Traitements'], ['pesees', '⚖️ Pesées'], ['operations', '🔧 Opérations'], ['recoltes', '🍯 Récoltes']];
+const ICONES = { visite: '📋', controle: '👁', pesee: '⚖️', operation: '🔧', recolte: '🍯', tache: '✅' };
 const PERIODES = ['7 jours', '30 jours', 'Cette année', 'Année passée', 'Tout'];
-const f = { periode: '30 jours', rucher: null, texte: '', limite: 100 };
-export const barreOnglets = actif => h('div', { class: 'onglets' }, ONGLETS.map(([k, l]) => lien(l, k === 'courbes' ? '#/courbes' : '#/journaux/' + k, k === actif ? 'puce active' : 'puce')));
+const f = { periode: '30 jours', rucher: null, texte: '', limite: 100, type: 'tout' };
+const sit = { filtre: 'tout', rucher: null, texte: '', tri: 'urgence' };
+export const barreOnglets = actif => h('div', { class: 'onglets' }, ONGLETS.map(([k, l]) => lien(l, k === 'courbes' ? '#/courbes' : k === 'situation' ? '#/journaux' : '#/journaux/' + k, k === actif ? 'puce active' : 'puce')));
 const titre = t => h('h1', {}, t);
 const carte = (...c) => h('section', { class: 'carte' }, ...c);
 const optRuchers = () => db.liste('rucher').sort((a, b) => a.nom.localeCompare(b.nom)).map(r => [r.id, r.nom]);
@@ -25,13 +29,14 @@ const garde = e => dansPeriode(e) && (!f.rucher || e.rucherId === f.rucher) && (
 const parDate = (a, b) => (b.date || '').localeCompare(a.date || '') || b.updatedAt.localeCompare(a.updatedAt);
 
 const SOURCES = {
-  visites: () => db.liste('visite'), pesees: () => db.liste('pesee'), operations: () => db.liste('operation'), recoltes: () => db.liste('recolte'),
+  visites: () => db.liste('visite'), controles: () => db.liste('controle'), pesees: () => db.liste('pesee'), operations: () => db.liste('operation'), recoltes: () => db.liste('recolte'),
   nourrissements: () => db.liste('traitement').filter(t => t.categorie === 'Nourrissement'),
   traitements: () => db.liste('traitement').filter(t => t.categorie !== 'Nourrissement'),
 };
 // Un soin donné à tout un rucher est affiché sur une seule ligne.
 const cleGroupe = e => [e.date, e.categorie, e.produit, e.rucherId || '', e.quantite ?? '', e.unite || '', e.notes || ''].join('|');
 function lignes(onglet) {
+  if (onglet === 'tout') return Object.keys(SOURCES).flatMap(lignes).sort((a, b) => parDate(a.e, b.e));
   const l = SOURCES[onglet]().filter(garde).sort(parDate);
   if (onglet === 'nourrissements' || onglet === 'traitements') {
     const m = new Map();
@@ -42,10 +47,11 @@ function lignes(onglet) {
 }
 const resume = n => { const t = [...n].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })); return t.slice(0, 8).join(', ') + (t.length > 8 ? '…' : ''); };
 
-function ligne(g) {
+const icone = e => e.type === 'traitement' ? (e.categorie === 'Nourrissement' ? '🍬' : '💊') : ICONES[e.type] || '•';
+function ligne(g, sansDate) {
   const e = g.e, [nature, detail] = descriptif(e), nums = g.ruches.filter(Boolean);
   const qui = g.ids.length > 1 ? `${g.ids.length} ruches (${resume(nums)})` : nums.length ? 'Ruche ' + nums[0] : '';
-  return h('div', { class: 'evt' }, h('strong', {}, `${M.dateFr(e.date)} · ${qui ? qui + ' · ' : ''}${nature}`), h('div', {}, detail), e.rucherId && h('small', { class: 'discret' }, M.rucher(e.rucherId)),
+  return h('div', { class: 'evt' }, h('strong', {}, `${icone(e)} ${sansDate ? '' : M.dateFr(e.date) + ' · '}${qui ? qui + ' · ' : ''}${nature}`), h('div', {}, detail), e.rucherId && h('small', { class: 'discret' }, M.rucher(e.rucherId)),
     h('div', {}, lien('✏️ Corriger', '#/corriger/' + g.ids.join(','), 'petit'),
       bouton('Supprimer', async () => {
         if (!confirm(g.ids.length > 1 ? `Supprimer ces ${g.ids.length} lignes ?` : M.messageSuppression(e))) return;
@@ -55,7 +61,7 @@ function ligne(g) {
 }
 
 function exporter(onglet) {
-  const l = SOURCES[onglet]().filter(garde).sort(parDate);
+  const l = (onglet === 'tout' ? Object.values(SOURCES).flatMap(g => g()) : SOURCES[onglet]()).filter(garde).sort(parDate);
   const c = x => '"' + String(x ?? '').replace(/"/g, '""').replace(/\s*\n\s*/g, ' ') + '"';
   const csv = ['Date;Rucher;Ruche;Nature;Détail', ...l.map(e => { const [n, d] = descriptif(e); return [M.dateFr(e.date), M.rucher(e.rucherId), numRuche(e), n, d].map(c).join(';'); })].join('\r\n');
   const a = h('a', { download: `journal-${onglet}-${M.aujourdhui()}.csv`, href: URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })) });
@@ -67,7 +73,7 @@ function filtres(redessiner, avecTexte) {
     liste(f, 'rucher', 'Rucher', optRuchers(), () => { f.limite = 100; redessiner(); }))];
 }
 
-function synthese() {
+function bilan() {
   const dans = e => dansPeriode(e) && (!f.rucher || e.rucherId === f.rucher);
   const vis = db.liste('visite').filter(dans), tr = db.liste('traitement').filter(dans), ops = db.liste('operation').filter(dans), rec = db.liste('recolte').filter(dans);
   const nour = tr.filter(t => t.categorie === 'Nourrissement'), soin = tr.filter(t => t.categorie !== 'Nourrissement');
@@ -93,6 +99,7 @@ function synthese() {
       evol.length > 10 && h('p', { class: 'discret' }, `${evol.length} ruches pesées au moins deux fois ; les 10 plus fortes variations positives sont affichées. Détail dans l’onglet Pesées.`)]
       : h('p', {}, 'Il faut au moins deux pesées d’une même ruche sur la période.')),
     carte(h('h2', {}, 'Opérations'), ops.length ? table(['Nature', 'Nombre'], compte(ops, o => o.nature)) : h('p', {}, 'Aucune.')),
+    carte(h('h2', {}, 'État des colonies par rucher'), criteresParRucher()),
     carte(h('h2', {}, 'Par rucher'), ruchers.length ? table(['Rucher', 'Visites', 'Nourr.', 'Trait.', 'Récolte'], ruchers.map(id => [M.rucher(id), vis.filter(x => x.rucherId === id).length, nour.filter(x => x.rucherId === id).length,
       soin.filter(x => x.rucherId === id).length, M.somme(rec.filter(x => x.rucherId === id), x => x.poids) + ' kg'])) : h('p', {}, 'Aucune activité.')),
     carte(h('h2', {}, `Colonies sans visite depuis 30 jours (${nonVisitees.length})`), nonVisitees.slice(0, 15).map(r => h('a', { class: 'ligne', href: '#/ruche/' + r.id }, h('b', { class: 'numero' }, r.numero),
@@ -100,20 +107,112 @@ function synthese() {
     carte(h('h2', {}, 'Dernières actions'), recent.map(e => ligne({ e, ids: [e.id], ruches: [numRuche(e)] })))];
 }
 
-function journaux(onglet = 'synthese') {
-  if (!SOURCES[onglet] && onglet !== 'synthese') onglet = 'synthese';
-  const entete = [titre('Journaux'), barreOnglets(onglet)];
-  const redessiner = () => aller(location.hash);
-  if (onglet === 'synthese') return [...entete, ...filtres(redessiner), ...synthese()];
-  const zone = h('div', {});
+// Tableau des critères (force, reine, réserves, sanitaire) et de la cadence, par rucher.
+function criteresParRucher() {
+  const l = P.situation(), m = new Map();
+  l.forEach(x => { const k = x.r.rucherId || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+  const n = (g, fn) => g.filter(fn).length;
+  const lignes = [...m].sort((a, b) => M.rucher(a[0]).localeCompare(M.rucher(b[0]), 'fr')).map(([k, g]) => [M.rucher(k), g.length,
+    `${n(g, x => x.force === 'Faible')} / ${n(g, x => x.force === 'Moyenne')} / ${n(g, x => x.force === 'Forte' || x.force === 'Très forte')}`,
+    n(g, x => x.reineASuivre), n(g, x => x.r.reserves === 'Basses'), n(g, x => x.sanitaireAlerte),
+    g.some(x => x.st.couleur !== 'g') ? Math.round(100 * n(g, x => x.st.couleur === 'v') / n(g, x => x.st.couleur !== 'g')) + ' %' : '—']);
+  return lignes.length ? table(['Rucher', 'Colonies', 'Faibles / moy. / fortes', 'Reines à suivre', 'Réserves basses', 'Sanitaire', 'Cadence tenue'], lignes) : h('p', {}, 'Aucune colonie.');
+}
+
+// ---- Onglet Situation : toutes les colonies, groupées par rucher, avec leur couleur ----
+const jFr = j => j === Infinity ? 'jamais visitée' : j === 0 ? 'visitée aujourd’hui' : `visitée il y a ${j} j`;
+const kg = x => String(x).replace('.', ',') + ' kg';
+function ligneSituation(x) {
+  const { r, st, q, age, p, e, soin, nour } = x;
+  const reine = q ? `🐝 ${q.annee || '?'} ${q.couleur && q.couleur !== 'Non marquée' ? q.couleur : ''}${age >= P.reglageColonie().ageReine ? ' ⚠️' : ''}` : '🐝 reine non renseignée';
+  const etat = [x.force && `${x.force}${r.cadresAbeilles != null ? ` (${r.cadresAbeilles} cadres)` : ''}`, r.reserves && `réserves ${r.reserves.toLowerCase()}`, r.qualiteReine && `reine ${r.qualiteReine.toLowerCase()}`, r.sanitaire && r.sanitaire !== 'RAS' && `sanitaire : ${r.sanitaire.toLowerCase()}`].filter(Boolean);
+  const suivi = [p && `⚖️ ${kg(p.poids)}${e ? ` (${e.kg > 0 ? '+' : '−'}${kg(Math.abs(e.kg))})` : ''}`,
+    soin && `💊 ${soin.produit || 'soin'} ${M.dateFr(soin.date)}${x.soinEnCours ? ` (jusqu’au ${M.dateFr(soin.dateFin)})` : ''}`, nour && `🍬 ${nour.produit || ''} ${M.dateFr(nour.date)}`].filter(Boolean);
+  const alertes = [x.alertePoids && '⚠️ poids', x.reineASuivre && '👑 reine', x.sanitaireAlerte && '🩺'].filter(Boolean);
+  return h('a', { class: 'sit', href: '#/ruche/' + r.id }, h('i', { class: 'pt ' + st.couleur }), h('b', { class: 'numero' }, r.numero),
+    h('span', { class: 'sit-corps' }, h('strong', {}, jFr(st.dInt), st.dContact < st.dInt ? ` · contrôle il y a ${st.dContact} j` : ''), h('small', {}, [reine, ...etat].join(' · ')), suivi.length > 0 && h('small', {}, suivi.join(' · '))),
+    alertes.length > 0 && h('em', { class: 'badges' }, alertes.join(' ')));
+}
+function situationCsv(l) {
+  const c = x => '"' + String(x ?? '').replace(/"/g, '""') + '"';
+  const csv = ['Rucher;Ruche;Statut;Jours depuis visite;Reine;Force;Cadres;Réserves;Qualité reine;Sanitaire;Dernier poids;Dernier soin', ...l.map(x => [M.rucher(x.r.rucherId), x.r.numero, { v: 'à jour', o: 'à visiter', r: 'en retard', g: '—' }[x.st.couleur],
+    x.st.dInt === Infinity ? '' : x.st.dInt, x.q ? `${x.q.annee || ''} ${x.q.couleur || ''}` : '', x.force, x.r.cadresAbeilles, x.r.reserves, x.r.qualiteReine, x.r.sanitaire, x.p?.poids, x.soin ? `${x.soin.produit} ${x.soin.date}` : ''].map(c).join(';'))].join('\r\n');
+  h('a', { download: `situation-${M.aujourdhui()}.csv`, href: URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })) }).click();
+}
+function situation() {
+  const tous = P.situation(), mois = P.calendrier()[P.moisDe()], zone = h('div', {}), tuiles = h('div', { class: 'tuiles' });
+  const cad = (a, b, mn, mx) => mx ? (mn && mn !== mx ? `tous les ${mn} à ${mx} jours` : `tous les ${mx} jours`) : 'aucune';
   const dessiner = () => {
-    const l = lignes(onglet);
-    zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ligne(s)`), ...l.slice(0, f.limite).map(ligne),
-      l.length > f.limite ? bouton('Afficher la suite', () => { f.limite += 100; dessiner(); }) : '', l.length ? '' : h('p', {}, 'Rien sur cette période.'));
+    tuiles.replaceChildren(...Object.entries(P.FILTRES).map(([k, [lib, fn]]) => h('button', { type: 'button', class: 'tuile' + (sit.filtre === k ? ' sel' : ''), 'aria-pressed': String(sit.filtre === k),
+      onclick: () => { sit.filtre = sit.filtre === k ? 'tout' : k; dessiner(); } }, h('b', {}, tous.filter(fn).length), h('span', {}, lib))));
+    const fn = P.FILTRES[sit.filtre][1];
+    const l = tous.filter(x => fn(x) && (!sit.rucher || x.r.rucherId === sit.rucher) && (!sit.texte || String(x.r.numero).startsWith(sit.texte)));
+    const ordre = (a, b) => sit.tri === 'numero' ? String(a.r.numero).localeCompare(String(b.r.numero), 'fr', { numeric: true }) : (b.st.ratio - a.st.ratio) || String(a.r.numero).localeCompare(String(b.r.numero), 'fr', { numeric: true });
+    const m = new Map();
+    l.forEach(x => { const k = x.r.rucherId || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+    const ouvert = l.length <= 60 || sit.filtre !== 'tout' || !!sit.rucher || !!sit.texte;
+    zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} colonie(s) · `, h('i', { class: 'pt v' }), ' dans les délais ', h('i', { class: 'pt o' }), ' à visiter ', h('i', { class: 'pt r' }), ' en retard ', h('i', { class: 'pt g' }), ' pas de cadence ce mois'),
+      ...[...m].sort((a, b) => M.rucher(a[0]).localeCompare(M.rucher(b[0]), 'fr')).map(([k, g]) => {
+        const na = g.filter(x => x.st.couleur === 'o' || x.st.couleur === 'r').length;
+        return h('details', { class: 'groupe-sit', open: ouvert }, h('summary', {}, h('b', {}, M.rucher(k)), h('span', {}, `${g.length} colonie(s)${na ? ` · ${na} à visiter` : ''}`)), ...g.sort(ordre).map(ligneSituation));
+      }), l.length ? '' : h('p', {}, 'Aucune colonie dans cette sélection.'));
+    zone.dataset.n = l.length; zone._liste = l;
+  };
+  const i = h('input', { type: 'search', inputmode: 'numeric', placeholder: 'N° de ruche', 'aria-label': 'Numéro de ruche', value: sit.texte, oninput: () => { sit.texte = i.value.trim(); dessiner(); } });
+  dessiner();
+  return [h('p', { class: 'mois' }, h('b', {}, `${P.MOIS[P.moisDe()]} : `), `visite : ${cad(0, 0, mois.vmin, mois.vmax)} · contrôle extérieur : ${cad(0, 0, mois.emin, mois.emax)}`, mois.objectif && h('small', {}, 'Objectif : ' + mois.objectif),
+      mois.consigne && h('small', {}, mois.consigne), lien('⚙️ Régler le calendrier', '#/calendrier', 'petit')),
+    tuiles, h('div', { class: 'deux' }, liste(sit, 'rucher', 'Rucher', optRuchers(), dessiner), liste(sit, 'tri', 'Tri', [['urgence', 'Les plus en retard d’abord'], ['numero', 'Par numéro']], dessiner)),
+    i, bouton('⬇️ Exporter en CSV (Excel)', () => situationCsv(zone._liste)), zone];
+}
+
+// ---- Onglet Activité : tout ce qui a été fait, jour par jour ----
+function activite() {
+  const zone = h('div', {}), puces = h('div', { class: 'onglets' });
+  const dessiner = () => {
+    const l = lignes(f.type);
+    puces.replaceChildren(...TYPES.map(([k, lib]) => h('button', { type: 'button', class: k === f.type ? 'puce active' : 'puce', onclick: () => { f.type = k; f.limite = 100; dessiner(); } }, lib + (k === f.type ? ` (${l.length})` : ''))));
+    let jour = null;
+    zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ligne(s)`), ...l.slice(0, f.limite).flatMap(g => {
+      const t = g.e.date !== jour ? [h('h3', { class: 'jour' }, new Date(g.e.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))] : [];
+      jour = g.e.date; return [...t, ligne(g, true)];
+    }), l.length > f.limite ? bouton('Afficher la suite', () => { f.limite += 100; dessiner(); }) : '', l.length ? '' : h('p', {}, 'Rien sur cette période.'));
   };
   const i = h('input', { type: 'search', inputmode: 'numeric', placeholder: 'N° de ruche', 'aria-label': 'Numéro de ruche', value: f.texte, oninput: () => { f.texte = i.value.trim(); f.limite = 100; dessiner(); } });
   dessiner();
-  return [...entete, ...filtres(redessiner), i, bouton('⬇️ Exporter en CSV (Excel)', () => exporter(onglet)), zone];
+  return [...filtres(() => aller(location.hash)), puces, i, bouton('⬇️ Exporter en CSV (Excel)', () => exporter(f.type)), zone];
+}
+
+function journaux(onglet = '') {
+  let actif = 'situation';
+  if (onglet === 'bilan' || onglet === 'synthese') actif = 'bilan';
+  else if (onglet === 'activite' || SOURCES[onglet]) { actif = 'activite'; if (SOURCES[onglet]) f.type = onglet; }
+  const entete = [titre('Journaux'), barreOnglets(actif)];
+  if (actif === 'bilan') return [...entete, ...filtres(() => aller(location.hash)), ...bilan()];
+  if (actif === 'activite') return [...entete, ...activite()];
+  return [...entete, ...situation()];
+}
+
+// ---- Réglages : calendrier des visites ----
+function calendrier() {
+  const mois = P.calendrier().map(x => ({ ...x })), col = P.reglageColonie(), c = { ...col };
+  const nb = (o, cle, lib) => { const i = h('input', { inputmode: 'numeric', 'aria-label': lib, placeholder: '—', value: o[cle] ?? '', oninput: () => o[cle] = i.value === '' ? null : +i.value.replace(',', '.') });
+    return h('label', { class: 'nb' }, h('span', {}, lib), i); };
+  return [titre('Calendrier des visites'), h('p', { class: 'discret' }, 'Nombre de jours entre deux visites, mois par mois. Laissez vide : pas de cadence ce mois-là, donc pas d’alerte.'),
+    ...mois.map((x, i) => h('section', { class: 'carte' }, h('h2', {}, P.MOIS[i]),
+      h('div', { class: 'deux' }, h('div', {}, h('b', {}, 'Visite intérieure'), h('div', { class: 'deux' }, nb(x, 'vmin', 'de'), nb(x, 'vmax', 'à (jours)'))),
+        h('div', {}, h('b', {}, 'Contrôle extérieur'), h('div', { class: 'deux' }, nb(x, 'emin', 'de'), nb(x, 'emax', 'à (jours)')))),
+      saisie(x, 'objectif', 'Objectif du mois'), saisie(x, 'consigne', 'Consigne'))),
+    h('section', { class: 'carte' }, h('h2', {}, 'Seuils'),
+      h('div', { class: 'deux' }, nb(c, 'faible', 'Colonie faible : moins de … cadres'), nb(c, 'forte', 'Colonie forte : plus de … cadres')),
+      h('div', { class: 'deux' }, nb(c, 'rouge', 'Rouge au-delà de … × le délai'), nb(c, 'ageReine', 'Reine à suivre dès … ans')),
+      h('p', { class: 'discret' }, 'Vert : dans le délai. Orange : au-delà. Rouge : au-delà du délai multiplié par le coefficient.')),
+    bouton('✔ Enregistrer', async () => {
+      for (const k of ['faible', 'forte', 'rouge', 'ageReine']) if (!(c[k] > 0)) throw new Error('Les seuils doivent être positifs.');
+      if (c.faible > c.forte) throw new Error('« Faible » doit être inférieur ou égal à « forte ».');
+      for (const x of mois) { if (x.vmin && x.vmax && x.vmin > x.vmax || x.emin && x.emax && x.emin > x.emax) throw new Error('Dans « de … à … », le premier nombre doit être le plus petit.'); }
+      await P.sauverCalendrier(mois, c); toast('Calendrier enregistré'); aller('#/journaux'); }, 'principal'),
+    bouton('Remettre les valeurs d’origine', async () => { if (!confirm('Remettre le calendrier d’origine ?')) return; await P.sauverCalendrier(P.CALENDRIER_DEFAUT.map(x => ({ ...x })), { ...P.COLONIE_DEFAUT }); aller('#/calendrier'); })];
 }
 
 function corriger(idsTxt) {
@@ -173,4 +272,4 @@ function pesee(id) {
     l.length > 0 && carte(h('b', {}, `Dernières pesées de la ruche ${r.numero}`), l.map(p => h('div', {}, `${M.dateFr(p.date)} : ${p.poids} kg ${M.texteVariation(M.variation(p)) ? '(' + M.texteVariation(M.variation(p)) + ')' : ''}`))),
     compteur(b, 'poids', 'Poids (kg)', { pas: 0.5 }), saisie(b, 'date', 'Date', 'date'), saisie(b, 'notes', 'Remarque'), validerBtn('pesee')];
 }
-export const routesJournaux = { journaux, corriger, pesee };
+export const routesJournaux = { journaux, corriger, pesee, calendrier };

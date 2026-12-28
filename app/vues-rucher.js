@@ -3,6 +3,7 @@ import * as db from './db.js';
 import * as M from './model.js';
 import { h, toast, bouton, lien, compteur, saisie, choix } from './ui.js';
 import { brouillon, brouillons, validations, aller } from './views.js';
+import { QUALITES_REINE, SANITAIRE } from './pilotage.js';
 
 const tour = { rucherId: null, passees: new Set(), force: null, nForce: 0, lot: false, liste: false, selection: new Set(), poids: {}, extra: new Set(), commun: {} };
 const ruchersTries = () => db.liste('rucher').sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -17,9 +18,17 @@ function choixRapides(o) {
         onclick: () => { o[cle] = o[cle] === val ? null : val; redessiner(); } }, lib))));
   redessiner();
   return h('div', { class: 'trois' }, h('div', { class: 'champ' }, reine), choix(o, 'couvain', 'Couvain', ['Faible', 'Normal', 'Fort']),
-    choix(o, 'reserves', 'Réserves', ['Basses', 'Moyennes', 'Bonnes']), choix(o, 'humeur', 'Humeur', ['Calme', 'Nerveuse', 'Agressive']));
+    choix(o, 'reserves', 'Réserves', ['Basses', 'Moyennes', 'Bonnes']), choix(o, 'humeur', 'Humeur', ['Calme', 'Nerveuse', 'Agressive']),
+    choix(o, 'qualiteReine', 'Qualité de la reine', QUALITES_REINE), choix(o, 'sanitaire', 'État sanitaire', SANITAIRE), cadres(o));
 }
-const CHAMPS = ['reineVue', 'oeufs', 'couvain', 'reserves', 'humeur'];
+// Cadres occupés par les abeilles : la force de la colonie s'en déduit (moins de 4 faible, 4 à 6 moyenne, plus de 6 forte).
+function cadres(o) {
+  const c = compteur(o, 'cadresAbeilles', 'Cadres d’abeilles'), et = h('small', { class: 'force-auto' });
+  const maj = () => { const f = M.forceDepuisCadres(o.cadresAbeilles); et.textContent = f ? 'Force : ' + f : ''; };
+  c.addEventListener('click', () => setTimeout(maj, 0)); c.addEventListener('input', maj); maj();
+  return h('div', { class: 'champ-large' }, c, et);
+}
+const CHAMPS = ['reineVue', 'oeufs', 'couvain', 'reserves', 'humeur', 'qualiteReine', 'sanitaire', 'cadresAbeilles'];
 
 function choisirRucher() {
   const faites = faitesAujourdhui();
@@ -56,6 +65,8 @@ function ecranLot(id, ids, faites) {
     h('section', { class: 'carte' }, h('h2', {}, `Pour les ${n} ruche(s) cochée(s)`),
       bouton('💊 Soin / nourrissement', () => { if (!n) throw new Error('Cochez au moins une ruche.'); delete brouillons.traitement;
         const b = brouillon('traitement', null, { categorie: 'Sanitaire' }); b.ruches = ids.filter(r => sel.has(r.id)).map(r => r.id); b.rucherId = id; aller('#/traitement'); }),
+      bouton('👁 Contrôle extérieur des ruches cochées', async () => { if (!n) throw new Error('Cochez au moins une ruche.');
+        const k = await M.enregistrerControle({ rucheIds: ids.filter(r => sel.has(r.id)).map(r => r.id) }); toast(`Contrôle extérieur : ${k} ruche(s)`); maj(); }),
       bouton('🚚 Déplacer les ruches cochées', () => { if (!n) throw new Error('Cochez au moins une ruche.'); dep.ruches = new Set(ids.filter(r => sel.has(r.id)).map(r => r.id)); dep.source = id; aller('#/deplacer'); }),
       h('h2', {}, 'Même constat pour toutes'), choixRapides(tour.commun),
       bouton(`✔ Enregistrer une visite pour ${n} ruche(s)`, async () => {
@@ -80,7 +91,8 @@ function ecranRuche(id, ids, faites, cur) {
     tour.extra.has('note') && saisie(b, 'notes', 'Observations (dictée possible)', 'zone'),
     tour.extra.has('hausses') && compteur(b.ajouts, 'hausses', 'Hausses ajoutées (+) ou retirées (−)', { min: -50 }),
     lien('Tous les détails de la visite →', '#/visite/' + cur.id, 'petit'),
-    h('div', { class: 'barre-tour' }, bouton('⏭ Passer', () => { tour.passees.add(cur.id); delete brouillons.visite; tour.force = null; aller(location.hash); }),
+    h('div', { class: 'barre-tour' }, bouton('👁 Extérieur', async () => { await M.enregistrerControle({ rucheIds: [cur.id] }); tour.passees.add(cur.id); delete brouillons.visite; tour.force = null; toast('Contrôle extérieur noté'); aller(location.hash); }),
+      bouton('⏭ Passer', () => { tour.passees.add(cur.id); delete brouillons.visite; tour.force = null; aller(location.hash); }),
       bouton('✔ Valider → suivante', async () => {
         const vide = !CHAMPS.some(k => b[k]) && !b.notes && !M.num(tour.poids[cur.id]) && !M.num(b.ajouts?.hausses);
         if (vide) throw new Error('Rien de saisi : touchez un choix, ou « Passer ».');

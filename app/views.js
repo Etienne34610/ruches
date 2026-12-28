@@ -1,6 +1,7 @@
 // Les écrans de l'application.
 import * as db from './db.js';
 import * as M from './model.js';
+import * as PI from './pilotage.js';
 import * as S from './sync.js';
 import * as V from './voice.js';
 import * as P from './miel.js';
@@ -47,6 +48,8 @@ const euros = x => x.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR
 function signaux() {
   const l = [];
   M.alertesPoids().slice(0, 3).forEach(a => l.push({ n: 'r', href: '#/journaux/pesees', t: `⚠️ Baisse de poids : ruche ${a.ruche.numero}`, d: `${a.e.kg} kg en ${a.e.jours} j · ${M.rucher(a.ruche.rucherId)}` }));
+  const av = PI.situation().filter(x => x.st.couleur !== 'v' && x.st.couleur !== 'g');
+  if (av.length) l.push({ n: av.some(x => x.st.couleur === 'r') ? 'r' : 'o', href: '#/journaux', t: `🐝 ${av.length} colonie(s) à visiter`, d: `${av.filter(x => x.st.couleur === 'r').length} en retard · selon le calendrier de ${PI.MOIS[PI.moisDe()].toLowerCase()}` });
   const dus = db.liste('vente').filter(v => P.resteDu(v) > 0);
   if (dus.length) l.push({ n: 'o', href: '#/miel', t: `💶 ${dus.length} vente(s) à encaisser`, d: `${euros(M.somme(dus, P.resteDu))} · la plus ancienne : ${Math.max(...dus.map(v => joursDepuis(v.date) ?? 0))} jours` });
   const taches = db.liste('tache').filter(t => !t.fait).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
@@ -95,12 +98,13 @@ function listeRuches() {
 
 export function descriptif(e) {
   if (e.type === 'visite') return ['Visite', [e.meteo, e.temperature != null && e.temperature !== '' && e.temperature + ' °C', e.oeufs && 'œufs : ' + e.oeufs,
-    e.reineVue && 'reine vue : ' + e.reineVue, e.couvain && 'couvain ' + e.couvain, e.reserves && 'réserves ' + e.reserves, e.humeur && 'humeur ' + e.humeur, e.force, e.cellules && 'cellules royales',
+    e.reineVue && 'reine vue : ' + e.reineVue, e.couvain && 'couvain ' + e.couvain, e.reserves && 'réserves ' + e.reserves, e.humeur && 'humeur ' + e.humeur, e.cadresAbeilles != null && e.cadresAbeilles !== '' && `${e.cadresAbeilles} cadres d’abeilles`, e.force, e.qualiteReine && 'reine ' + e.qualiteReine.toLowerCase(), e.sanitaire && 'sanitaire : ' + e.sanitaire, e.cellules && 'cellules royales',
     ...Object.entries(M.CADRES).map(([k, n]) => M.num(e[k]) != null && `${n} : ${e[k]}`),
     ...Object.entries(e.ajouts || {}).map(([k, v]) => v && `${v > 0 ? '+' : ''}${v} ${k}`), e.notes].filter(Boolean).join(' · ')];
   if (e.type === 'pesee') return ['Pesée', `${e.poids} kg ${M.texteVariation(M.variation(e)) ? '(' + M.texteVariation(M.variation(e)) + ')' : ''} ${e.notes || ''}`];
   if (e.type === 'recolte') return ['Récolte', `${e.poids ?? '?'} kg ${e.miel || ''} ${e.humidite ? '· ' + e.humidite + ' %' : ''} ${e.notes || ''}`];
   if (e.type === 'traitement') return [e.categorie, `${e.produit || ''} ${e.quantite ?? ''} ${e.unite || ''} ${e.lot ? '· lot ' + e.lot : ''} ${e.dateFin ? '· fin ' + M.dateFr(e.dateFin) : ''} ${e.notes || ''}`];
+  if (e.type === 'controle') return ['Contrôle extérieur', e.notes || 'Coup d’œil devant la ruche'];
   if (e.type === 'tache') return ['Tâche', `${e.texte} ${e.fait ? '✔' : '(à faire)'}`];
   return [e.nature, e.detail];
 }
@@ -157,7 +161,8 @@ function visite(id) {
       bouton('Effacer', () => { b.ajouts = {}; aller(location.hash); }, 'petit')),
     saisie(b, 'date', 'Date', 'date'), choix(b, 'meteo', 'Météo', M.METEOS), compteur(b, 'temperature', 'Température °C', { min: -20 }),
     choix(b, 'oeufs', 'Ponte / œufs', ['Oui', 'Non']), choix(b, 'reineVue', 'Reine vue', ['Oui', 'Non']), choix(b, 'cellules', 'Cellules royales', ['Oui', 'Non']),
-    choix(b, 'force', 'Force', M.FORCES), choix(b, 'statut', 'Nouveau statut', M.STATUTS),
+    compteur(b, 'cadresAbeilles', 'Cadres d’abeilles (la force s’en déduit)'), choix(b, 'force', 'Force (si pas de cadres comptés)', M.FORCES), choix(b, 'qualiteReine', 'Qualité de la reine', PI.QUALITES_REINE),
+    choix(b, 'reserves', 'Réserves', ['Basses', 'Moyennes', 'Bonnes']), choix(b, 'sanitaire', 'État sanitaire', PI.SANITAIRE), choix(b, 'statut', 'Nouveau statut', M.STATUTS),
     h('h2', {}, 'Cadres observés'), Object.entries(M.CADRES).map(([k, n]) => compteur(b, k, n)), compteur(b, 'hausses', 'Hausses'), compteur(b, 'partitions', 'Partitions'),
     h('h2', {}, 'Ajouter (+) ou retirer (−)'), [...Object.entries(M.CADRES), ['hausses', 'Hausses'], ['partitions', 'Partitions']].map(([k, n]) => compteur(b.ajouts, k, '± ' + n, { min: -50 })),
     saisie(b, 'notes', 'Observations (dictée possible)', 'zone'), fichier, bouton('📷 Prendre une photo', () => fichier.click()), photos, validerBtn('visite')];
@@ -288,6 +293,7 @@ async function reglages() {
       const reg = await navigator.serviceWorker?.getRegistration();
       if (!reg) throw new Error('Rechargez la page pour mettre à jour.');
       await reg.update(); toast('Recherche en cours…'); setTimeout(() => location.reload(), 3000); })),
+    carte(h('h2', {}, 'Calendrier des visites'), h('p', {}, 'Cadence de visite par mois, seuils de force et de couleur.'), lien('📅 Régler le calendrier', '#/calendrier', 'principal')),
     carte(h('h2', {}, 'Données'), h('p', {}, 'Importer (Excel converti ou sauvegarde) :'), fichier,
       bouton('💾 Exporter une sauvegarde', () => { const a = h('a', { download: `rucher-${M.aujourdhui()}.json`, href: URL.createObjectURL(new Blob([JSON.stringify({ format: 'rucher-1', records: db.tout() })], { type: 'application/json' })) }); a.click(); }, 'principal')),
     carte(h('h2', {}, 'Synchronisation PC / téléphone'), h('p', {}, c ? `Connecté : ${c.email}. En attente d’envoi : ${attente}. Dernière : ${der ? new Date(der).toLocaleString('fr-FR') : 'jamais'}` : 'Non configurée (voir le guide).'),

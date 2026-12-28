@@ -15,7 +15,7 @@ const ecran = document.getElementById('ecran');
 // Barre de navigation : en bas sur téléphone, à gauche sur PC (les entrées « pc » n'y apparaissent que sur grand écran).
 const NAV = [['#/', '🏠', 'Accueil', ['']], ['#/ruches', '🐝', 'Ruches', ['ruches', 'ruche', 'editer', 'tournee', 'deplacer']],
   ['#/journaux', '🗂️', 'Journaux', ['journaux', 'corriger', 'courbes', 'pesee']], ['#/miel', '🍯', 'Miel et ventes', ['miel', 'vente', 'pot', 'inventaire']], ['#/factures', '🧾', 'Factures et lots', ['factures', 'facture-nouvelle', 'facture', 'lots', 'lot', 'lot-nouveau', 'magasins', 'entreprise'], 1],
-  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/documents', '📑', 'Documents officiels', ['documents', 'doc'], 1], ['#/plus', '⋯', 'Plus', ['plus']], ['#/reglages', '⚙️', 'Réglages', ['reglages'], 1]];
+  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/documents', '📑', 'Documents officiels', ['documents', 'doc'], 1], ['#/plus', '⋯', 'Plus', ['plus']], ['#/reglages', '⚙️', 'Réglages', ['reglages', 'calendrier'], 1]];
 const nav = document.getElementById('nav');
 nav.append(...NAV.map(([href, ico, lib, , pc]) => h('a', { href, class: pc ? 'pc' : '' }, h('b', {}, ico), lib)));
 function marquerNav(nom) {
@@ -45,7 +45,7 @@ micro.onclick = () => V.ecoute() ? V.arreter() : V.demarrer({
 document.getElementById('dictee').onsubmit = e => { e.preventDefault(); const p = texte.value; texte.value = ''; if (p.trim()) traiter(p); };
 
 async function synchro() {
-  try { const r = await S.synchroniser(); if (r?.recus && !/\/(visite|recolte|traitement|reine|essaim|editer|reglages|vente|pot|inventaire|comptes|lot|magasins|entreprise|facture-nouvelle|corriger|pesee)/.test(location.hash)) afficher(); }
+  try { const r = await S.synchroniser(); if (r?.recus && !/\/(visite|recolte|traitement|reine|essaim|editer|reglages|vente|pot|inventaire|comptes|lot|magasins|entreprise|facture-nouvelle|corriger|pesee|calendrier)/.test(location.hash)) afficher(); }
   catch (e) { console.warn(e); etat.textContent = 'Synchronisation en échec (voir Réglages)'; }
 }
 let attente;

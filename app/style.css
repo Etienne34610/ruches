@@ -98,3 +98,16 @@ footer{bottom:58px;padding-bottom:8px}
 .doc-page{background:#fff;border:1px solid var(--bord);border-radius:12px;padding:14px;margin:14px 0}
 .barre-doc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.barre-doc .principal{width:auto}
 @media print{.doc-page{border:0;padding:0;margin:0;page-break-after:always;break-after:page}.doc-table th,.doc-table td{font-size:9.5pt}.doc-table tr{break-inside:avoid}.doc-table thead{display:table-header-group}.barre-doc{display:none!important}}
+
+/* v11 : situation, activité, calendrier */
+.mois{background:var(--carte);border:1px solid var(--bord);border-radius:14px;padding:10px 12px;margin:8px 0}.mois small{display:block;color:var(--doux);margin-top:2px}.mois .petit{margin-top:8px}
+button.tuile{text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:76px;padding:8px 10px}button.tuile b{font-size:26px}button.tuile.sel{outline:3px solid var(--accent,#c58a00);background:#fff7e0}
+.groupe-sit{margin:10px 0}.groupe-sit>summary{display:flex;justify-content:space-between;gap:8px;padding:12px;background:#f1ece0;border-radius:12px;cursor:pointer;font-size:17px;min-height:48px;align-items:center}.groupe-sit>summary span{color:var(--doux);font-size:14px}
+a.sit{display:flex;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--bord);text-decoration:none;color:inherit;min-height:60px}
+a.sit .sit-corps{flex:1;display:flex;flex-direction:column;gap:1px}a.sit small{color:var(--doux);font-size:14px}a.sit .badges{font-style:normal;font-size:15px;white-space:nowrap}
+.jour{margin:16px 0 4px;text-transform:capitalize;font-size:16px;color:var(--doux);border-bottom:2px solid var(--bord)}
+.nb{display:block;margin:4px 0}.nb span{display:block;font-size:14px;color:var(--doux)}.nb input{width:100%;box-sizing:border-box;font-size:20px;min-height:48px;padding:4px 8px}
+.force-auto{display:block;font-weight:700;margin:-6px 0 8px}
+.onglets .puce{white-space:nowrap}
+@media(min-width:900px){a.sit{padding:8px 10px}.groupe-sit>summary{font-size:18px}}
+button.tuile{display:block}button.tuile b,button.tuile span{display:block}

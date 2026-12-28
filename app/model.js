@@ -35,7 +35,7 @@ export const reineDe = id => db.liste('reine').find(q => q.rucheId === id && !q.
 export const prochainNumero = () => String(Math.max(0, ...db.liste('ruche').map(r => parseInt(r.numero) || 0)) + 1);
 
 export function historique(rucheId) {
-  const types = ['visite', 'operation', 'traitement', 'recolte', 'pesee', 'tache'];
+  const types = ['visite', 'operation', 'traitement', 'recolte', 'pesee', 'tache', 'controle'];
   return types.flatMap(db.liste).filter(e => e.rucheId === rucheId)
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -98,9 +98,32 @@ export async function enregistrerVisite(v) {
   if (v.statut) maj.statut = v.statut;
   // Une visite antidatée ne doit pas écraser l'état actuel.
   const recente = !r.derniereVisite || v.date >= r.derniereVisite;
+  const cadres = num(v.cadresAbeilles);
+  if (recente) {
+    if (cadres != null) { maj.cadresAbeilles = cadres; maj.force = forceDepuisCadres(cadres); v.force = maj.force; }
+    for (const k of ['qualiteReine', 'sanitaire', 'reserves', 'humeur', 'couvain']) if (v[k]) maj[k] = v[k];
+  } else if (cadres != null) v.force = forceDepuisCadres(cadres);
   if (recente) maj.derniereVisite = v.date;
   const visite = { ...v, type: 'visite', rucherId: r.rucherId };
   await db.sauver(visite, ...(recente ? [maj] : []), ...stocks);
+}
+
+// Réglages de colonie (modifiables dans Réglages → Calendrier des visites).
+export const COLONIE_DEFAUT = { faible: 4, forte: 6, rouge: 1.5, ageReine: 3 };
+export const reglageColonie = () => ({ ...COLONIE_DEFAUT, ...(db.lire('reglage-calendrier')?.colonie || {}) });
+// Force d'une colonie d'après le nombre de cadres occupés par les abeilles : moins de 4 faible, 4 à 6 moyenne, plus de 6 forte.
+export function forceDepuisCadres(n) {
+  n = num(n);
+  if (n == null) return null;
+  const c = reglageColonie();
+  return n < c.faible ? 'Faible' : n <= c.forte ? 'Moyenne' : 'Forte';
+}
+// Contrôle extérieur : un coup d'œil devant la ruche, sans l'ouvrir.
+export async function enregistrerControle({ rucheIds, date = aujourdhui(), notes }) {
+  const l = rucheIds.map(id => db.lire(id)).filter(Boolean);
+  if (!l.length) throw new Error('Choisissez au moins une ruche.');
+  await db.sauver(...l.map(r => ({ type: 'controle', rucheId: r.id, rucherId: r.rucherId, date, notes: notes || null })));
+  return l.length;
 }
 
 export async function remplacerReine(rucheId, reine, motif, date = aujourdhui()) {
@@ -206,7 +229,7 @@ export function statistiques() {
 }
 
 // ---- Correction des saisies ----
-export const VERSION_APP = '10 · 28/12/2026';
+export const VERSION_APP = '11 · 28/12/2026';
 const ARTICLE_AJOUT = { batis: 'Cadres bâtis', gaufres: 'Cadres gaufrés', hausses: 'Hausses', partitions: 'Partitions' };
 const CLES_COMPTEURS = [...Object.keys(CADRES), 'hausses', 'partitions'];
 const derniereDate = (rucheId, sauf) => db.liste('visite').filter(v => v.rucheId === rucheId && v.id !== sauf).map(v => v.date).filter(Boolean).sort().pop() || null;
