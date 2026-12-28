@@ -5,6 +5,7 @@ import { h, toast, bouton, lien, choix, compteur, saisie, liste, table } from '.
 import { aller, descriptif, brouillon, brouillons, validations, validerBtn } from './views.js';
 import * as V from './voice.js';
 import * as P from './pilotage.js';
+import * as K from './kpi.js';
 
 const ONGLETS = [['situation', 'Situation'], ['activite', 'Activité'], ['courbes', 'Courbes'], ['bilan', 'Bilan']];
 const TYPES = [['tout', 'Tout'], ['visites', '📋 Visites'], ['controles', '👁 Contrôles'], ['nourrissements', '🍬 Nourrissements'], ['traitements', '💊 Traitements'], ['pesees', '⚖️ Pesées'], ['operations', '🔧 Opérations'], ['recoltes', '🍯 Récoltes']];
@@ -90,7 +91,7 @@ function bilan() {
   const evol = [...parRuche].filter(([, l]) => l.length > 1).map(([id, l]) => { l.sort((a, b) => a.date.localeCompare(b.date) || a.updatedAt.localeCompare(b.updatedAt));
     return [db.lire(id)?.numero ?? '?', l[0].poids, l.at(-1).poids, Math.round((l.at(-1).poids - l[0].poids) * 100) / 100, Math.round((Date.parse(l.at(-1).date) - Date.parse(l[0].date)) / 864e5)]; }).sort((a, b) => b[3] - a[3]);
   const recent = [...vis, ...tr, ...ops, ...rec, ...pes].sort(parDate).slice(0, 12);
-  return [h('div', { class: 'tuiles' }, tuile(vis.length, 'visites'), tuile(new Set(vis.map(v => v.rucheId)).size, 'ruches visitées'), tuile(nour.length, 'nourrissements'), tuile(soin.length, 'traitements'),
+  return [...pilotage(dans), h('h2', {}, 'Activité sur la période'), h('div', { class: 'tuiles' }, tuile(vis.length, 'visites'), tuile(new Set(vis.map(v => v.rucheId)).size, 'ruches visitées'), tuile(nour.length, 'nourrissements'), tuile(soin.length, 'traitements'),
       tuile(M.somme(rec, r => r.poids) + ' kg', 'récolté'), tuile(ops.length, 'opérations')),
     carte(h('h2', {}, 'Nourrissements'), parProduit.size ? table(['Produit', 'Ruches', 'Quantité'], [...parProduit].map(([k, o]) => { const [p, u] = k.split('|'); return [p, o.n, `${Math.round(o.q * 100) / 100} ${u}`]; })) : h('p', {}, 'Aucun.')),
     carte(h('h2', {}, 'Traitements'), soin.length ? table(['Produit', 'Ruches', 'Dernier'], compte(soin, t => t.produit || 'Non précisé').map(([p, n]) => [p, n, M.dateFr(soin.filter(t => (t.produit || 'Non précisé') === p).map(t => t.date).sort().pop())])) : h('p', {}, 'Aucun.'),
@@ -99,12 +100,30 @@ function bilan() {
       evol.length > 10 && h('p', { class: 'discret' }, `${evol.length} ruches pesées au moins deux fois ; les 10 plus fortes variations positives sont affichées. Détail dans l’onglet Pesées.`)]
       : h('p', {}, 'Il faut au moins deux pesées d’une même ruche sur la période.')),
     carte(h('h2', {}, 'Opérations'), ops.length ? table(['Nature', 'Nombre'], compte(ops, o => o.nature)) : h('p', {}, 'Aucune.')),
-    carte(h('h2', {}, 'État des colonies par rucher'), criteresParRucher()),
     carte(h('h2', {}, 'Par rucher'), ruchers.length ? table(['Rucher', 'Visites', 'Nourr.', 'Trait.', 'Récolte'], ruchers.map(id => [M.rucher(id), vis.filter(x => x.rucherId === id).length, nour.filter(x => x.rucherId === id).length,
       soin.filter(x => x.rucherId === id).length, M.somme(rec.filter(x => x.rucherId === id), x => x.poids) + ' kg'])) : h('p', {}, 'Aucune activité.')),
     carte(h('h2', {}, `Colonies sans visite depuis 30 jours (${nonVisitees.length})`), nonVisitees.slice(0, 15).map(r => h('a', { class: 'ligne', href: '#/ruche/' + r.id }, h('b', { class: 'numero' }, r.numero),
       h('span', {}, h('strong', {}, r.derniereVisite ? 'Dernière visite ' + M.dateFr(r.derniereVisite) : 'Jamais visitée'), h('small', {}, M.rucher(r.rucherId))))), nonVisitees.length > 15 && h('p', {}, '… et ' + (nonVisitees.length - 15) + ' autres.')),
     carte(h('h2', {}, 'Dernières actions'), recent.map(e => ligne({ e, ids: [e.id], ruches: [numRuche(e)] })))];
+}
+
+// Indicateurs de pilotage : cadence, tâches, production, pertes, varroa, élevage.
+function pilotage(dans) {
+  const c = K.cadence(), t = K.taches(), pr = K.production(dans), pe = K.pertes(dans), va = K.varroa(dans), el = K.elevage(dans);
+  const tuile = (v, l) => h('div', { class: 'tuile' }, h('b', {}, v), h('span', {}, l));
+  return [h('h2', {}, 'Pilotage'), h('div', { class: 'tuiles' }, tuile(c.taux == null ? '—' : c.taux + ' %', 'cadence tenue'), tuile(t.retard, 'tâches en retard'), tuile(pr.kgParRuche == null ? '—' : String(pr.kgParRuche).replace('.', ',') + ' kg', 'récolté par ruche'),
+      tuile(pe.n, 'pertes (colonies mortes)'), tuile(el.reussite == null ? '—' : el.reussite + ' %', 'réussite élevage')),
+    carte(h('h2', {}, 'Cadence par rucher (maintenant)'), c.parRucher.length ? table(['Rucher', 'Colonies', 'À jour', 'À visiter', 'En retard', 'Cadence tenue'], c.parRucher.map(o => [M.rucher(o.id), o.total, o.v, o.o, o.r, o.taux == null ? '—' : o.taux + ' %'])) : h('p', {}, 'Aucune colonie.'),
+      h('p', { class: 'discret' }, `Tâches : ${t.retard} en retard, ${t.semaine} cette semaine, ${t.faitesCeMois} faites ce mois-ci.`)),
+    carte(h('h2', {}, 'État des colonies par rucher'), criteresParRucher()),
+    carte(h('h2', {}, 'Production'), pr.parRucher.length ? [table(['Rucher', 'Kilos', 'Colonies actives', 'Kilos par colonie'], pr.parRucher.map(l => [l[0], l[1], l[2], l[3] ?? '—'])),
+      pr.meilleures.length > 0 && h('p', {}, h('b', {}, 'Meilleures ruches : '), pr.meilleures.map(x => `${x[0]} (${String(x[2]).replace('.', ',')} kg)`).join(', ')),
+      pr.moinsBonnes.length > 0 && h('p', {}, h('b', {}, 'Moins productives : '), pr.moinsBonnes.map(x => `${x[0]} (${String(x[2]).replace('.', ',')} kg)`).join(', '))] : h('p', {}, 'Aucune récolte sur la période.')),
+    carte(h('h2', {}, 'Pertes'), pe.n ? h('p', {}, `${pe.n} colonie(s) morte(s) sur la période (${pe.taux} %)${pe.ruches.length ? ' : ruches ' + pe.ruches.join(', ') : ''}.`) : h('p', {}, 'Aucune colonie passée au statut « Morte » sur la période.')),
+    carte(h('h2', {}, 'Efficacité des traitements varroa'), va.length ? [table(['Produit', 'Ruches', 'Comptage avant', 'Comptage après', 'Baisse'], va.map(x => [x.produit, x.n, x.avant, x.apres, x.baisse + ' %'])),
+      h('p', { class: 'discret' }, 'Dernier comptage avant le traitement, premier comptage après sa fin (90 jours maximum).')] : h('p', { class: 'discret' }, 'Il faut, sur une même ruche, un comptage avant et un comptage après le traitement (produit « Comptage varroa », quantité = nombre de varroas).')),
+    carte(h('h2', {}, 'Élevage de reines'), el.lignes.length ? table(['Lot', 'Cupules', 'Acceptées', 'Ruchettes', 'Pondeuses', 'Acceptation', 'Réussite'], el.lignes.map(x => [x.nom + ' · ' + M.dateFr(x.date), x.cupules ?? '—', x.acceptees ?? '—', x.ruchettes ?? '—', x.pondeuses ?? '—', x.acceptation == null ? '—' : x.acceptation + ' %', x.reussite == null ? '—' : x.reussite + ' %']))
+      : h('p', { class: 'discret' }, 'Aucun lot sur la période. Les résultats se saisissent dans la fiche de chaque plan d’élevage.'))];
 }
 
 // Tableau des critères (force, reine, réserves, sanitaire) et de la cadence, par rucher.
