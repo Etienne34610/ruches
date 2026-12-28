@@ -153,6 +153,10 @@ export function interpreter(phrase) {
   if ((m = t.match(/(\d+) cadres? (?:d |de )?(?:abeilles?|occupes?)\b/)) || (m = t.match(/\bcadres? (?:d |de )?abeilles? (\d+)/))) champ('cadresAbeilles', +m[1]);
   if ((m = t.match(/\breine (bonne|moyenne|a remplacer)\b/))) champ('qualiteReine', { bonne: 'Bonne', moyenne: 'Moyenne', 'a remplacer': 'À remplacer' }[m[1]]);
   if ((m = t.match(/\b(?:etat )?sanitaire (ras|a surveiller|probleme)\b/))) champ('sanitaire', { ras: 'RAS', 'a surveiller': 'À surveiller', probleme: 'Problème' }[m[1]]);
+  if ((m = t.match(/\bdouceur ([1-4])(?: (et demi|et demie)| ?[.,] ?5)?(?![0-9])/))) champ('douceur', +m[1] + (m[2] || /[.,] ?5/.test(m[0]) ? 0.5 : 0));
+  if ((m = t.match(/\bepargne ([1-5])\b/))) champ('epargne', +m[1]);
+  if (/\b(?:n a pas|pas|jamais) essaime\b/.test(t)) champ('essaimage', 'Non');
+  else if (/\b(?:a|ont) essaime\b/.test(t)) champ('essaimage', 'Oui');
   if ((m = t.match(/\bhumeur (calme|nerveuse|agressive)\b/))) champ('humeur', { calme: 'Calme', nerveuse: 'Nerveuse', agressive: 'Agressive' }[m[1]]);
   const meteo = [['soleil|ensoleille|beau temps', 'Soleil'], ['nuageux|couvert|gris', 'Nuageux'], ['pluie|pluvieux', 'Pluie'], ['vent|venteux', 'Vent'], ['froid', 'Froid'], ['chaud', 'Chaud']]
     .find(([re]) => new RegExp(`\\b(${re})\\b`).test(t) && (/\b(meteo|temps)\b/.test(t) || t.split(' ').length <= 2));

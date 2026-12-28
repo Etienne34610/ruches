@@ -8,7 +8,7 @@ import * as P from './pilotage.js';
 import * as K from './kpi.js';
 
 const ONGLETS = [['situation', 'Situation'], ['activite', 'Activité'], ['courbes', 'Courbes'], ['bilan', 'Bilan']];
-const TYPES = [['tout', 'Tout'], ['visites', '📋 Visites'], ['controles', '👁 Contrôles'], ['nourrissements', '🍬 Nourrissements'], ['traitements', '💊 Traitements'], ['pesees', '⚖️ Pesées'], ['operations', '🔧 Opérations'], ['recoltes', '🍯 Récoltes']];
+const TYPES = [['tout', 'Tout'], ['visites', '📋 Visites'], ['controles', '👁 Contrôles'], ['mesures', '🧪 Mesures'], ['nourrissements', '🍬 Nourrissements'], ['traitements', '💊 Traitements'], ['pesees', '⚖️ Pesées'], ['operations', '🔧 Opérations'], ['recoltes', '🍯 Récoltes']];
 const ICONES = { visite: '📋', controle: '👁', pesee: '⚖️', operation: '🔧', recolte: '🍯', tache: '✅' };
 const PERIODES = ['7 jours', '30 jours', 'Cette année', 'Année passée', 'Tout'];
 const f = { periode: '30 jours', rucher: null, texte: '', limite: 100, type: 'tout' };
@@ -30,7 +30,7 @@ const garde = e => dansPeriode(e) && (!f.rucher || e.rucherId === f.rucher) && (
 const parDate = (a, b) => (b.date || '').localeCompare(a.date || '') || b.updatedAt.localeCompare(a.updatedAt);
 
 const SOURCES = {
-  visites: () => db.liste('visite'), controles: () => db.liste('controle'), pesees: () => db.liste('pesee'), operations: () => db.liste('operation'), recoltes: () => db.liste('recolte'),
+  visites: () => db.liste('visite'), controles: () => db.liste('controle'), mesures: () => db.liste('mesure'), pesees: () => db.liste('pesee'), operations: () => db.liste('operation'), recoltes: () => db.liste('recolte'),
   nourrissements: () => db.liste('traitement').filter(t => t.categorie === 'Nourrissement'),
   traitements: () => db.liste('traitement').filter(t => t.categorie !== 'Nourrissement'),
 };

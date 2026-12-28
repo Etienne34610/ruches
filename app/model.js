@@ -35,7 +35,7 @@ export const reineDe = id => db.liste('reine').find(q => q.rucheId === id && !q.
 export const prochainNumero = () => String(Math.max(0, ...db.liste('ruche').map(r => parseInt(r.numero) || 0)) + 1);
 
 export function historique(rucheId) {
-  const types = ['visite', 'operation', 'traitement', 'recolte', 'pesee', 'tache', 'controle'];
+  const types = ['visite', 'operation', 'traitement', 'recolte', 'pesee', 'tache', 'controle', 'mesure'];
   return types.flatMap(db.liste).filter(e => e.rucheId === rucheId)
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -105,7 +105,10 @@ export async function enregistrerVisite(v) {
   } else if (cadres != null) v.force = forceDepuisCadres(cadres);
   if (recente) maj.derniereVisite = v.date;
   const visite = { ...v, type: 'visite', rucherId: r.rucherId };
-  await db.sauver(visite, ...(recente ? [maj] : []), ...stocks);
+  // Les notes de testage données pendant la visite deviennent des mesures (une ligne par critère).
+  const mesures = [['douceur', num(v.douceur)], ['epargne', num(v.epargne)], ['essaimage', v.essaimage === 'Oui' ? 1 : v.essaimage === 'Non' ? 4 : null]]
+    .filter(([, x]) => x != null).map(([critere, valeur]) => ({ type: 'mesure', rucheId: r.id, rucherId: r.rucherId, critere, valeur, date: v.date, meteo: v.meteo || null }));
+  await db.sauver(visite, ...(recente ? [maj] : []), ...stocks, ...mesures);
 }
 
 // Réglages de colonie (modifiables dans Réglages → Calendrier des visites).
@@ -124,6 +127,15 @@ export async function enregistrerControle({ rucheIds, date = aujourdhui(), notes
   if (!l.length) throw new Error('Choisissez au moins une ruche.');
   await db.sauver(...l.map(r => ({ type: 'controle', rucheId: r.id, rucherId: r.rucherId, date, notes: notes || null })));
   return l.length;
+}
+
+// Mesure de testage : douceur (1 à 4), essaimage (1 = a essaimé, 4 = non), hygiénisme (% de cellules nettoyées), varroa (nombre sur l'échantillon), épargne (1 à 5).
+export async function enregistrerMesure({ rucheId, critere, valeur, date = aujourdhui(), detail = null, meteo = null, notes = null }) {
+  const r = db.lire(rucheId);
+  if (!r) throw new Error('Choisissez une ruche.');
+  const v = num(valeur);
+  if (v == null || v < 0) throw new Error('Valeur à saisir.');
+  return db.sauver({ type: 'mesure', rucheId, rucherId: r.rucherId, critere, valeur: v, date, detail, meteo, notes });
 }
 
 export async function remplacerReine(rucheId, reine, motif, date = aujourdhui()) {
@@ -188,7 +200,8 @@ export async function renforcer(donneurId, receveurId, cadre, quantite, date = a
 export async function enregistrerRecolte(d) {
   const r = db.lire(d.rucheId);
   if (!r) throw new Error('Choisissez une ruche.');
-  const poids = num(d.poids);
+  // Pesée d'une hausse : poids brut moins la tare (par hausse).
+  const poids = num(d.poids) ?? (num(d.brut) != null ? Math.round((num(d.brut) - (num(d.tare) || 0) * (num(d.nbHausses) || 1)) * 100) / 100 : null);
   if (!(poids > 0 && poids < 200)) throw new Error('Poids récolté à saisir (entre 0 et 200 kg).');
   await db.sauver({ ...d, type: 'recolte', poids, rucherId: r.rucherId });
 }
@@ -229,7 +242,7 @@ export function statistiques() {
 }
 
 // ---- Correction des saisies ----
-export const VERSION_APP = '13 · 28/12/2026';
+export const VERSION_APP = '14 · 28/12/2026';
 const ARTICLE_AJOUT = { batis: 'Cadres bâtis', gaufres: 'Cadres gaufrés', hausses: 'Hausses', partitions: 'Partitions' };
 const CLES_COMPTEURS = [...Object.keys(CADRES), 'hausses', 'partitions'];
 const derniereDate = (rucheId, sauf) => db.liste('visite').filter(v => v.rucheId === rucheId && v.id !== sauf).map(v => v.date).filter(Boolean).sort().pop() || null;

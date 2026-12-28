@@ -48,15 +48,16 @@ function planNouveau() {
   const cle = m.etapes.find(e => /introduire une cellule|contrôle de ponte|contrôle/i.test(e.texte)) || m.etapes.at(-1);
   return [h('h1', {}, 'Nouveau plan'), choix(np, 'cle', 'Modèle', PL.modeles().map(x => [x.cle, x.nom]), maj),
     carte(h('b', {}, 'Référence : '), m.ref, h('p', { class: 'discret' }, `${m.etapes.length} étape(s), de J${m.etapes[0].j > 0 ? '+' : ''}${m.etapes[0].j} à J${m.etapes.at(-1).j > 0 ? '+' : ''}${m.etapes.at(-1).j}. Modifiable dans « Modèles de plan ».`)),
-    saisie(np, 'dateRef', np.cle === 'elevage' ? 'Date de J0 (encagement) du premier lot' : 'Date d’introduction de la reine', 'date'),
+    saisie(np, 'dateRef', np.cle === 'elevage' ? 'Date de J0 (encagement) du premier lot' : np.cle === 'testage' ? 'Date de départ (1er mars)' : 'Date d’introduction de la reine', 'date'),
     ...(np.cle === 'elevage' ? [compteur(np, 'nb', 'Nombre de lots'), compteur(np, 'intervalle', 'Jours entre deux lots', { pas: 1 })] : []),
-    liste(np, 'rucheId', np.cle === 'reine' ? 'Ruche' : 'Ruche éleveuse / souche (facultatif)', optRuches()),
-    np.cle === 'elevage' && liste(np, 'rucherId', 'Rucher (facultatif)', optRuchers()),
+    np.cle !== 'testage' && liste(np, 'rucheId', np.cle === 'reine' ? 'Ruche' : 'Ruche éleveuse / souche (facultatif)', optRuches()),
+    np.cle !== 'reine' && liste(np, 'rucherId', np.cle === 'testage' ? 'Rucher à tester' : 'Rucher (facultatif)', optRuchers()),
     np.cle === 'elevage' && carte(h('h2', {}, 'Calendrier des lots'), dates.map((d, i) => h('div', {}, `Lot ${i + 1} : J0 le ${M.dateFr(d)} · cellules en ruchettes (J+14) le ${M.dateFr(PL.ajouterJours(d, 14))} · contrôle de ponte (J+28) le ${M.dateFr(PL.ajouterJours(d, 28))}`)),
       h('p', { class: 'discret' }, 'Dernier J0 : ' + M.dateFr(dates.at(-1)))),
     bouton('✔ Créer le plan et ses tâches', async () => {
       if (np.cle === 'reine' && !np.rucheId) throw new Error('Choisissez la ruche.');
-      const r = await PL.creerPlans({ cle: np.cle, dateRef: np.dateRef, nb: np.cle === 'elevage' ? +np.nb || 1 : 1, intervalle: +np.intervalle || 15, rucheId: np.rucheId, rucherId: np.rucherId });
+      if (np.cle === 'testage' && !np.rucherId) throw new Error('Choisissez le rucher à tester.');
+      const r = await PL.creerPlans({ cle: np.cle, dateRef: np.dateRef, nb: np.cle === 'elevage' ? +np.nb || 1 : 1, intervalle: +np.intervalle || 15, rucheId: np.cle === 'testage' ? null : np.rucheId, rucherId: np.cle === 'reine' ? null : np.rucherId });
       toast(`${r.length} plan(s) créé(s)`); aller(r.length === 1 ? '#/plan/' + r[0].id : '#/planifier'); }, 'principal')];
 }
 

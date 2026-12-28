@@ -23,6 +23,19 @@ export const MODELES_DEFAUT = {
     { j: 28, texte: 'Contrôle de ponte : première recherche d’œufs frais' },
     { j: 31, texte: 'Confirmer la régularité de la ponte et la présence de jeunes larves' },
     { j: 37, texte: 'Sans ponte : chercher un problème de fécondation ou de reine' }] },
+  testage: { nom: 'Testage de la saison', ref: '1er mars (début de saison) ; à appliquer à un rucher', etapes: [
+    { j: 35, texte: 'Douceur 1/5 : noter la douceur à l’ouverture, sans enfumoir ni gants, avec la météo' },
+    { j: 62, texte: 'Essaimage : en fin de colza, la reine est-elle là ? Noter « a essaimé » oui ou non' },
+    { j: 65, texte: 'Douceur 2/5 (conditions différentes de la 1re)' },
+    { j: 75, texte: 'Pin test 1/3 : 50 cellules piquées, lecture à 4 h' },
+    { j: 95, texte: 'Douceur 3/5' },
+    { j: 105, texte: 'Pin test 2/3' },
+    { j: 125, texte: 'Douceur 4/5' },
+    { j: 135, texte: 'Varroa phorétique 1/3 (≈ 70 g d’abeilles, lavage alcool) · pin test 3/3 · sens de l’épargne en inter-miellée' },
+    { j: 155, texte: 'Douceur 5/5' },
+    { j: 165, texte: 'Varroa phorétique 2/3' },
+    { j: 190, texte: 'Varroa phorétique 3/3, avant le traitement' },
+    { j: 196, texte: 'Traitement varroa (mi-septembre) puis consulter le classement dans Testage et sélection' }] },
   reine: { nom: 'Reine introduite (essaim ou remérage)', ref: 'Jour de l’introduction de la reine', etapes: [
     { j: 15, texte: 'Visite de contrôle : reprise de la ponte ?' }] },
 };

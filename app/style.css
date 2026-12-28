@@ -117,3 +117,8 @@ button.tuile{display:block}button.tuile b,button.tuile span{display:block}
 .tache.retard strong{color:#a32020}.tache-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.tache-actions button{margin:0;min-height:44px}
 h2.rouge{color:#a32020}.carte-ici{border-left:6px solid var(--accent,#c58a00)}
 .onglets .puce{padding-left:12px;padding-right:12px;font-size:16px}
+
+/* v14 : QR, testage */
+.etiquettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.etiquette{border:1px dashed #999;border-radius:8px;padding:8px;text-align:center;background:#fff;break-inside:avoid}.etiquette svg{width:120px;height:120px}.etiquette b{display:block;font-size:20px}.etiquette small{color:#555}
+.camera{width:100%;max-height:50vh;background:#000;border-radius:12px}
+@media print{.etiquettes{grid-template-columns:repeat(3,1fr);gap:4mm}.etiquette{padding:3mm}.etiquette svg{width:34mm;height:34mm}.etiquette b{font-size:16pt}}

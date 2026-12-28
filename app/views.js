@@ -26,7 +26,7 @@ const valider = async (nom, action, message, retour) => { await action(brouillon
 // Validation appelée par le bouton ou par la voix.
 export const validations = {
   visite: () => { const id = brouillons.visite.rucheId; return valider('visite', M.enregistrerVisite, 'Visite enregistrée', location.hash.startsWith('#/tournee/') ? location.hash : '#/ruche/' + id); },
-  recolte: () => { const id = brouillons.recolte.rucheId; return valider('recolte', M.enregistrerRecolte, 'Récolte enregistrée', '#/ruche/' + id); },
+  recolte: () => { const id = brouillons.recolte.rucheId; if (brouillons.recolte.tare) localStorage.setItem('tareHausse', brouillons.recolte.tare); return valider('recolte', M.enregistrerRecolte, 'Récolte enregistrée', '#/ruche/' + id); },
   traitement: () => valider('traitement', async b => {
     const ids = b.ruches?.length ? b.ruches : b.tout ? M.ruches().filter(r => M.estActive(r) && r.rucherId === b.rucherId).map(r => r.id) : [b.rucheId].filter(Boolean);
     if (!ids.length) throw new Error('Choisissez une ruche, ou un rucher entier.');
@@ -44,6 +44,7 @@ export const validations = {
 export const validerBtn = nom => h('div', { class: 'valider' }, bouton('✔ Enregistrer', validations[nom], 'principal'),
   bouton('Annuler', () => { delete brouillons[nom]; history.back(); }));
 
+export const DOUCEURS = [1, 1.5, 2, 2.5, 3, 3.5, 4].map(x => [x, String(x).replace('.', ',')]);
 const joursDepuis = d => d ? Math.floor((Date.now() - Date.parse(d)) / 864e5) : null;
 const euros = x => x.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 function signaux() {
@@ -65,7 +66,7 @@ function accueil() {
   const gros = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
   return [vide && carte(h('p', {}, 'Aucune donnée. Importez votre fichier « mes_donnees.json » ou créez votre premier rucher.'), lien('Importer mes données', '#/reglages', 'principal')),
     h('h2', { class: 'rubrique' }, 'À surveiller'), ...signaux(),
-    h('h2', { class: 'rubrique' }, 'Au rucher'), lien('🐝 Visiter un rucher, ruche par ruche', '#/tournee', 'principal'),
+    h('h2', { class: 'rubrique' }, 'Au rucher'), lien('🐝 Visiter un rucher, ruche par ruche', '#/tournee', 'principal'), lien('📷 Scanner une ruche', '#/scanner'),
     h('div', { class: 'gros' }, gros('📋', 'Visite', '#/visite'), gros('⚖️', 'Pesée', '#/pesee'), gros('🍯', 'Récolte', '#/recolte'), gros('💊', 'Soin / nourrir', '#/traitement')),
     h('p', { class: 'discret' }, `${s.colonies} colonies · ${s.reines} reines · ${s.parAnnee.find(x => x[0] === an)?.[1] || 0} kg récoltés en ${an}`)];
 }
@@ -100,12 +101,13 @@ function listeRuches() {
 
 export function descriptif(e) {
   if (e.type === 'visite') return ['Visite', [e.meteo, e.temperature != null && e.temperature !== '' && e.temperature + ' °C', e.oeufs && 'œufs : ' + e.oeufs,
-    e.reineVue && 'reine vue : ' + e.reineVue, e.couvain && 'couvain ' + e.couvain, e.reserves && 'réserves ' + e.reserves, e.humeur && 'humeur ' + e.humeur, e.cadresAbeilles != null && e.cadresAbeilles !== '' && `${e.cadresAbeilles} cadres d’abeilles`, e.force, e.qualiteReine && 'reine ' + e.qualiteReine.toLowerCase(), e.sanitaire && 'sanitaire : ' + e.sanitaire, e.cellules && 'cellules royales',
+    e.reineVue && 'reine vue : ' + e.reineVue, e.couvain && 'couvain ' + e.couvain, e.reserves && 'réserves ' + e.reserves, e.humeur && 'humeur ' + e.humeur, e.douceur != null && `douceur ${e.douceur}`, e.cadresAbeilles != null && e.cadresAbeilles !== '' && `${e.cadresAbeilles} cadres d’abeilles`, e.force, e.qualiteReine && 'reine ' + e.qualiteReine.toLowerCase(), e.sanitaire && 'sanitaire : ' + e.sanitaire, e.cellules && 'cellules royales',
     ...Object.entries(M.CADRES).map(([k, n]) => M.num(e[k]) != null && `${n} : ${e[k]}`),
     ...Object.entries(e.ajouts || {}).map(([k, v]) => v && `${v > 0 ? '+' : ''}${v} ${k}`), e.notes].filter(Boolean).join(' · ')];
   if (e.type === 'pesee') return ['Pesée', `${e.poids} kg ${M.texteVariation(M.variation(e)) ? '(' + M.texteVariation(M.variation(e)) + ')' : ''} ${e.notes || ''}`];
   if (e.type === 'recolte') return ['Récolte', `${e.poids ?? '?'} kg ${e.miel || ''} ${e.humidite ? '· ' + e.humidite + ' %' : ''} ${e.notes || ''}`];
   if (e.type === 'traitement') return [e.categorie, `${e.produit || ''} ${e.quantite ?? ''} ${e.unite || ''} ${e.lot ? '· lot ' + e.lot : ''} ${e.dateFin ? '· fin ' + M.dateFr(e.dateFin) : ''} ${e.notes || ''}`];
+  if (e.type === 'mesure') return ['Mesure : ' + (({ douceur: 'douceur', essaimage: 'essaimage', hygiene: 'hygiénisme', varroa: 'varroa', epargne: 'épargne' })[e.critere] || e.critere), `${String(e.valeur).replace('.', ',')}${e.critere === 'hygiene' ? ' %' : e.critere === 'essaimage' ? (e.valeur <= 1 ? ' (a essaimé)' : ' (n’a pas essaimé)') : ''} ${e.meteo || ''} ${e.notes || ''}`];
   if (e.type === 'controle') return ['Contrôle extérieur', e.notes || 'Coup d’œil devant la ruche'];
   if (e.type === 'tache') return ['Tâche', `${e.texte} ${e.fait ? '✔' : '(à faire)'}`];
   return [e.nature, e.detail];
@@ -128,7 +130,7 @@ function fiche(id) {
       h('p', { class: 'discret' }, `Dernière visite : ${M.dateFr(r.derniereVisite)} · Origine : ${r.origine || '—'} · Créée : ${M.dateFr(r.dateCreation)}`),
       r.aVerifier && h('p', { class: 'alerte' }, 'À vérifier : ' + r.aVerifier)),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
-      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('🚚 Déplacer', '#/deplacer/' + id), lien('✏️ Modifier', '#/editer/' + id)),
+      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('🚚 Déplacer', '#/deplacer/' + id), lien('🧪 Mesures', '#/mesure/' + id), lien('✏️ Modifier', '#/editer/' + id)),
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
       return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
       lien('Toutes les pesées', '#/journaux/pesees', 'petit')),
@@ -163,6 +165,7 @@ function visite(id) {
       bouton('Effacer', () => { b.ajouts = {}; aller(location.hash); }, 'petit')),
     saisie(b, 'date', 'Date', 'date'), choix(b, 'meteo', 'Météo', M.METEOS), compteur(b, 'temperature', 'Température °C', { min: -20 }),
     choix(b, 'oeufs', 'Ponte / œufs', ['Oui', 'Non']), choix(b, 'reineVue', 'Reine vue', ['Oui', 'Non']), choix(b, 'cellules', 'Cellules royales', ['Oui', 'Non']),
+    choix(b, 'douceur', 'Douceur (1 à 4)', DOUCEURS), choix(b, 'epargne', 'Sens de l’épargne (1 à 5)', [1, 2, 3, 4, 5]), choix(b, 'essaimage', 'A essaimé', ['Oui', 'Non']),
     compteur(b, 'cadresAbeilles', 'Cadres d’abeilles (la force s’en déduit)'), choix(b, 'force', 'Force (si pas de cadres comptés)', M.FORCES), choix(b, 'qualiteReine', 'Qualité de la reine', PI.QUALITES_REINE),
     choix(b, 'reserves', 'Réserves', ['Basses', 'Moyennes', 'Bonnes']), choix(b, 'sanitaire', 'État sanitaire', PI.SANITAIRE), choix(b, 'statut', 'Nouveau statut', M.STATUTS),
     h('h2', {}, 'Cadres observés'), Object.entries(M.CADRES).map(([k, n]) => compteur(b, k, n)), compteur(b, 'hausses', 'Hausses'), compteur(b, 'partitions', 'Partitions'),
@@ -172,7 +175,9 @@ function visite(id) {
 
 function recolte(id) {
   const b = brouillon('recolte', id);
-  return [titre('Récolte'), liste(b, 'rucheId', 'Ruche', optRuches(true)), compteur(b, 'poids', 'Poids récolté (kg)', { pas: 0.5 }),
+  if (b.tare == null) b.tare = localStorage.getItem('tareHausse') || null;
+  return [titre('Récolte'), liste(b, 'rucheId', 'Ruche', optRuches(true)), compteur(b, 'poids', 'Poids récolté net (kg)', { pas: 0.5 }),
+    h('p', { class: 'discret' }, 'Ou pesez la hausse : poids brut et tare (le net est calculé).'), compteur(b, 'brut', 'Poids brut de la hausse (kg)', { pas: 0.5 }), compteur(b, 'tare', 'Tare d’une hausse vide (kg)', { pas: 0.5 }),
     choix(b, 'miel', 'Type de miel', M.TYPES_MIEL), compteur(b, 'humidite', 'Humidité (%)'), compteur(b, 'nbHausses', 'Nombre de hausses'),
     saisie(b, 'date', 'Date', 'date'), saisie(b, 'notes', 'Remarque'), validerBtn('recolte')];
 }
@@ -196,7 +201,8 @@ function reine(id) {
   const b = brouillon('reine', id, { annee: an, couleur: M.couleurAnnee(an), race: 'Inconnue' });
   return [titre('Reine : introduction ou remérage'), liste(b, 'rucheId', 'Ruche', optRuches()),
     choix(b, 'annee', 'Année de naissance', [an, an - 1, an - 2, an - 3]), choix(b, 'race', 'Race', M.RACES), choix(b, 'couleur', 'Marquage', M.COULEURS),
-    choix(b, 'origine', 'Origine', M.ORIGINES_REINE), choix(b, 'depuisStock', 'Prise dans les reines en réserve', [[true, 'Oui']]),
+    choix(b, 'origine', 'Origine', M.ORIGINES_REINE), saisie(b, 'numeroReine', 'N° de la reine (dossard)'), saisie(b, 'lignee', 'Lignée maternelle'), saisie(b, 'lignePere', 'Lignée paternelle'),
+    choix(b, 'fecondation', 'Fécondation', ['Insémination', 'Station dirigée', 'Libre']), choix(b, 'generation', 'Statut', ['F0 potentielle', 'F0 testée', 'F1', 'Autre']), choix(b, 'depuisStock', 'Prise dans les reines en réserve', [[true, 'Oui']]),
     choix(b, 'motif', 'Motif', ['Âge', 'Orpheline', 'Mauvaise ponte', 'Agressivité', 'Première introduction']), saisie(b, 'date', 'Date', 'date'), validerBtn('reine')];
 }
 function essaim(id) {

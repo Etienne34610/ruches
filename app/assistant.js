@@ -10,7 +10,7 @@ import { preparerDeplacement, marquerPassee } from './vues-rucher.js';
 import * as PL from './plans.js';
 
 const LIB = { couvain: 'couvain', miel: 'miel', pollen: 'pollen', batis: 'bâtis', gaufres: 'gaufrés', hausses: 'hausses', partitions: 'partitions',
-  couvain: 'couvain', reserves: 'réserves', humeur: 'humeur', oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales', cadresAbeilles: 'cadres d’abeilles', qualiteReine: 'qualité de la reine', sanitaire: 'sanitaire' };
+  couvain: 'couvain', reserves: 'réserves', humeur: 'humeur', oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales', cadresAbeilles: 'cadres d’abeilles', qualiteReine: 'qualité de la reine', sanitaire: 'sanitaire', douceur: 'douceur', epargne: 'épargne', essaimage: 'a essaimé' };
 const page = () => { const p = location.hash.split('/')[1] || ''; return p === 'tournee' ? 'visite' : p; };
 const idPage = () => ['ruche', 'visite', 'recolte', 'pesee', 'traitement', 'reine', 'essaim'].includes(location.hash.split('/')[1]) ? location.hash.split('/')[2] : null;
 

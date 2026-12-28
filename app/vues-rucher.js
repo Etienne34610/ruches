@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import { h, toast, bouton, lien, compteur, saisie, choix } from './ui.js';
-import { brouillon, brouillons, validations, aller } from './views.js';
+import { brouillon, brouillons, validations, aller, DOUCEURS } from './views.js';
 import { QUALITES_REINE, SANITAIRE } from './pilotage.js';
 import * as PL from './plans.js';
 import { ligneTache } from './vues-plans.js';
@@ -89,7 +89,8 @@ function ecranRuche(id, ids, faites, cur) {
     faites.has(cur.id) && h('p', { class: 'alerte' }, 'Déjà visitée aujourd’hui : valider ajoutera une nouvelle visite.'),
     ici.length > 0 && h('section', { class: 'carte carte-ici' }, h('b', {}, '✅ À faire ici'), ...ici.map(t => ligneTache(t, { compact: true }))),
     choixRapides(b),
-    h('div', { class: 'puces' }, extra('poids', '⚖️ Poids'), extra('note', '📝 Note'), extra('hausses', '🧱 Hausses')),
+    h('div', { class: 'puces' }, extra('poids', '⚖️ Poids'), extra('note', '📝 Note'), extra('hausses', '🧱 Hausses'), extra('mesures', '🧪 Mesures')),
+    tour.extra.has('mesures') && h('section', { class: 'carte' }, choix(b, 'douceur', 'Douceur (1 à 4)', DOUCEURS), choix(b, 'epargne', 'Sens de l’épargne (1 à 5)', [1, 2, 3, 4, 5]), choix(b, 'essaimage', 'A essaimé', ['Oui', 'Non']), lien('🔬 Pin test, varroa →', '#/mesure/' + cur.id, 'petit')),
     tour.extra.has('poids') && compteur(tour.poids, cur.id, 'Poids de la ruche (kg)', { pas: 0.5 }),
     tour.extra.has('note') && saisie(b, 'notes', 'Observations (dictée possible)', 'zone'),
     tour.extra.has('hausses') && compteur(b.ajouts, 'hausses', 'Hausses ajoutées (+) ou retirées (−)', { min: -50 }),
@@ -97,17 +98,26 @@ function ecranRuche(id, ids, faites, cur) {
     h('div', { class: 'barre-tour' }, bouton('👁 Extérieur', async () => { await M.enregistrerControle({ rucheIds: [cur.id] }); tour.passees.add(cur.id); delete brouillons.visite; tour.force = null; toast('Contrôle extérieur noté'); aller(location.hash); }),
       bouton('⏭ Passer', () => { tour.passees.add(cur.id); delete brouillons.visite; tour.force = null; aller(location.hash); }),
       bouton('✔ Valider → suivante', async () => {
-        const vide = !CHAMPS.some(k => b[k]) && !b.notes && !M.num(tour.poids[cur.id]) && !M.num(b.ajouts?.hausses);
+        const vide = !CHAMPS.some(k => b[k]) && !b.douceur && !b.epargne && !b.essaimage && !b.notes && !M.num(tour.poids[cur.id]) && !M.num(b.ajouts?.hausses);
         if (vide) throw new Error('Rien de saisi : touchez un choix, ou « Passer ».');
         if (M.num(tour.poids[cur.id])) await M.enregistrerPesee({ rucheId: cur.id, poids: tour.poids[cur.id], date: b.date });
-        delete tour.poids[cur.id]; tour.extra.delete('poids'); tour.force = null;
+        delete tour.poids[cur.id]; tour.extra.delete('poids'); tour.extra.delete('mesures'); tour.force = null;
         await validations.visite(); }, 'principal'))];
 }
 
+let suite = null;
+// Ouvre directement une ruche dans la tournée de son rucher (lecture d'un QR code).
+export function aRuche(rucheId) {
+  const r = db.lire(rucheId);
+  if (!r || !M.estActive(r) || !r.rucherId) return '#/ruche/' + rucheId;
+  suite = rucheId; tour.lot = false; tour.liste = false;
+  return '#/tournee/' + r.rucherId;
+}
 function tournee(id) {
   if (!id) return choisirRucher();
   if (tour.rucherId !== id) Object.assign(tour, { rucherId: id, passees: new Set(), force: null, lot: false, liste: false, selection: new Set(ruchesDe(id).map(r => r.id)), poids: {}, extra: new Set(), commun: {} });
   const ids = ruchesDe(id), faites = faitesAujourdhui();
+  if (suite) { tour.force = suite; tour.nForce = faites.size; tour.lot = false; tour.liste = false; suite = null; }
   if (tour.force && tour.nForce !== faites.size && faites.has(tour.force)) tour.force = null;
   if (tour.lot) return ecranLot(id, ids, faites);
   if (tour.liste) return ecranListe(id, ids, faites);
@@ -123,7 +133,7 @@ function tournee(id) {
 function plus() {
   const g = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
   return [h('h1', {}, 'Plus'), h('div', { class: 'gros' }, g('🐝', 'Essaim', '#/essaim'), g('👑', 'Reine', '#/reine'), g('🔁', 'Opérations', '#/operations'), g('📦', 'Stocks et cire', '#/stocks'),
-    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'À planifier', '#/planifier'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
+    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'À planifier', '#/planifier'), g('🧪', 'Testage et sélection', '#/testage'), g('🏷️', 'Étiquettes QR', '#/etiquettes'), g('📷', 'Scanner une ruche', '#/scanner'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
 }
 
 // ---- Déplacer des ruches (transhumance, hivernage, stockage…) ----
