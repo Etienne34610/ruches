@@ -4,6 +4,8 @@ import * as M from './model.js';
 import { h, toast, bouton, lien, compteur, saisie, choix } from './ui.js';
 import { brouillon, brouillons, validations, aller } from './views.js';
 import { QUALITES_REINE, SANITAIRE } from './pilotage.js';
+import * as PL from './plans.js';
+import { ligneTache } from './vues-plans.js';
 
 const tour = { rucherId: null, passees: new Set(), force: null, nForce: 0, lot: false, liste: false, selection: new Set(), poids: {}, extra: new Set(), commun: {} };
 const ruchersTries = () => db.liste('rucher').sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
@@ -79,12 +81,13 @@ function ecranLot(id, ids, faites) {
 function ecranRuche(id, ids, faites, cur) {
   const b = brouillon('visite', cur.id), q = M.reineDe(cur.id), j = cur.derniereVisite ? Math.floor((Date.now() - Date.parse(cur.derniereVisite)) / 864e5) : null;
   const alerte = M.alertesPoids(id).find(a => a.ruche.id === cur.id);
-  const idx = ids.findIndex(r => r.id === cur.id) + 1;
+  const idx = ids.findIndex(r => r.id === cur.id) + 1, ici = [...PL.tachesPourRuche(cur.id), ...PL.tachesPourRucher(id)];
   const extra = (cle, lib) => h('button', { type: 'button', class: tour.extra.has(cle) ? 'puce active' : 'puce', onclick: () => { tour.extra.has(cle) ? tour.extra.delete(cle) : tour.extra.add(cle); aller(location.hash); } }, lib);
   return [...enTete(id, ids, faites),
     h('div', { class: 'grosnum' }, h('span', {}, `Ruche ${cur.numero}`), alerte && h('em', {}, `⚠️ ${alerte.e.kg} kg`)),
     h('p', { class: 'discret' }, `${idx}ᵉ sur ${ids.length} · ${j == null ? 'jamais visitée' : j === 0 ? 'visitée aujourd’hui' : `dernière visite il y a ${j} j`}${q ? ` · reine ${q.annee || '?'} ${q.couleur || ''}` : ''}`),
     faites.has(cur.id) && h('p', { class: 'alerte' }, 'Déjà visitée aujourd’hui : valider ajoutera une nouvelle visite.'),
+    ici.length > 0 && h('section', { class: 'carte carte-ici' }, h('b', {}, '✅ À faire ici'), ...ici.map(t => ligneTache(t, { compact: true }))),
     choixRapides(b),
     h('div', { class: 'puces' }, extra('poids', '⚖️ Poids'), extra('note', '📝 Note'), extra('hausses', '🧱 Hausses')),
     tour.extra.has('poids') && compteur(tour.poids, cur.id, 'Poids de la ruche (kg)', { pas: 0.5 }),
@@ -120,7 +123,7 @@ function tournee(id) {
 function plus() {
   const g = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
   return [h('h1', {}, 'Plus'), h('div', { class: 'gros' }, g('🐝', 'Essaim', '#/essaim'), g('👑', 'Reine', '#/reine'), g('🔁', 'Opérations', '#/operations'), g('📦', 'Stocks et cire', '#/stocks'),
-    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'Tâches', '#/taches'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
+    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'À planifier', '#/planifier'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
 }
 
 // ---- Déplacer des ruches (transhumance, hivernage, stockage…) ----
@@ -159,3 +162,6 @@ export function preparerDeplacement(numeros, nomRucher) {
   return `Déplacement vers ${cible.nom} : touchez « Déplacer » pour confirmer`;
 }
 export const routesRucher = { tournee, plus, deplacer };
+
+// Pour la voix : « contrôle extérieur » passe à la ruche suivante du tour.
+export const marquerPassee = rucheId => { tour.passees.add(rucheId); tour.force = null; };

@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import * as M from './model.js';
 import * as PI from './pilotage.js';
+import * as PL from './plans.js';
 import * as S from './sync.js';
 import * as V from './voice.js';
 import * as P from './miel.js';
@@ -52,8 +53,9 @@ function signaux() {
   if (av.length) l.push({ n: av.some(x => x.st.couleur === 'r') ? 'r' : 'o', href: '#/journaux', t: `🐝 ${av.length} colonie(s) à visiter`, d: `${av.filter(x => x.st.couleur === 'r').length} en retard · selon le calendrier de ${PI.MOIS[PI.moisDe()].toLowerCase()}` });
   const dus = db.liste('vente').filter(v => P.resteDu(v) > 0);
   if (dus.length) l.push({ n: 'o', href: '#/miel', t: `💶 ${dus.length} vente(s) à encaisser`, d: `${euros(M.somme(dus, P.resteDu))} · la plus ancienne : ${Math.max(...dus.map(v => joursDepuis(v.date) ?? 0))} jours` });
-  const taches = db.liste('tache').filter(t => !t.fait).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-  if (taches.length) l.push({ n: 'o', href: '#/taches', t: `✅ ${taches.length} tâche(s) à faire`, d: taches.slice(0, 2).map(t => t.texte).join(' · ') });
+  const e = PL.parEcheance(), sg = PL.suggestions().length;
+  if (e.retard.length || e.semaine.length) l.push({ n: e.retard.length ? 'r' : 'o', href: '#/planifier', t: `✅ ${e.retard.length} tâche(s) en retard · ${e.semaine.length} cette semaine`, d: [...e.retard, ...e.semaine].slice(0, 2).map(t => t.texte).join(' · ') });
+  if (sg) l.push({ n: 'o', href: '#/planifier', t: `💡 ${sg} suggestion(s) à confirmer`, d: 'Hausses, reines, retraits de traitement…' });
   if (!l.length) l.push({ n: 'v', href: '#/journaux', t: '✔ Rien à signaler', d: 'Aucune alerte de poids, aucun impayé, aucune tâche.' });
   return l.map(x => h('a', { class: 'signal ' + x.n, href: x.href }, h('b', {}, x.t), h('span', {}, x.d)));
 }

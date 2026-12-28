@@ -6,10 +6,11 @@ import { interpreter, interpreterMiel } from './parser.js';
 import * as P from './miel.js';
 import { brouillon, brouillons, validations, aller } from './views.js';
 import { toast } from './ui.js';
-import { preparerDeplacement } from './vues-rucher.js';
+import { preparerDeplacement, marquerPassee } from './vues-rucher.js';
+import * as PL from './plans.js';
 
 const LIB = { couvain: 'couvain', miel: 'miel', pollen: 'pollen', batis: 'bâtis', gaufres: 'gaufrés', hausses: 'hausses', partitions: 'partitions',
-  couvain: 'couvain', reserves: 'réserves', humeur: 'humeur', oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales' };
+  couvain: 'couvain', reserves: 'réserves', humeur: 'humeur', oeufs: 'ponte', reineVue: 'reine vue', force: 'force', meteo: 'météo', temperature: 'température', statut: 'statut', cellules: 'cellules royales', cadresAbeilles: 'cadres d’abeilles', qualiteReine: 'qualité de la reine', sanitaire: 'sanitaire' };
 const page = () => { const p = location.hash.split('/')[1] || ''; return p === 'tournee' ? 'visite' : p; };
 const idPage = () => ['ruche', 'visite', 'recolte', 'pesee', 'traitement', 'reine', 'essaim'].includes(location.hash.split('/')[1]) ? location.hash.split('/')[2] : null;
 
@@ -37,6 +38,18 @@ export async function executer(phrase) {
         await validations[courant](); return;
       }
       if (i.type === 'annuler') { if (courant) delete brouillons[courant]; aller('#/'); retours.push('Saisie annulée'); courant = null; break; }
+      if (i.type === 'tache') {
+        const rid = i.ruche ? trouver(i.ruche) : trouver(null);
+        await PL.creerTache({ texte: i.texte, date: i.jours != null ? PL.ajouterJours(M.aujourdhui(), i.jours) : null, rucheId: rid });
+        aller(location.hash || '#/'); return fin([`Tâche ajoutée : ${i.texte}${i.jours != null ? ', dans ' + i.jours + ' jour' + (i.jours > 1 ? 's' : '') : ''}`]);
+      }
+      if (i.type === 'controle') {
+        const ids = i.ruches.length ? i.ruches.map(trouver) : [trouver(null)];
+        if (!ids[0]) throw new Error('Quelle ruche ? Dites « contrôle extérieur ruche 12 ».');
+        await M.enregistrerControle({ rucheIds: ids });
+        if (location.hash.startsWith('#/tournee/')) { ids.forEach(marquerPassee); delete brouillons.visite; }
+        aller(location.hash || '#/'); return fin([`Contrôle extérieur : ${ids.length} ruche${ids.length > 1 ? 's' : ''}`]);
+      }
       if (i.type === 'deplacement') return fin([preparerDeplacement(i.ruches, i.rucher)]);
       if (i.type === 'courbe') { aller('#/courbes/' + trouver(i.ruche)); return fin(['Courbe de la ruche ' + i.ruche]); }
       if (i.type === 'journal') { aller(i.onglet === 'courbes' ? '#/courbes' : '#/journaux/' + i.onglet); return fin(['Journal']); }
