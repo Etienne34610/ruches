@@ -3,6 +3,7 @@ import * as db from './db.js';
 import * as M from './model.js';
 import * as P from './pilotage.js';
 import * as PL from './plans.js';
+import * as R from './reines.js';
 
 const arrondi = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
 const moy = l => l.length ? l.reduce((s, x) => s + x, 0) / l.length : null;
@@ -50,7 +51,7 @@ export function varroa(dans) {
 }
 export function elevage(dans) {
   const lots = db.liste('plan').filter(p => p.modele === 'elevage' && dans({ date: p.dateRef, rucherId: p.rucherId })).sort((a, b) => a.dateRef.localeCompare(b.dateRef));
-  const lignes = lots.map(p => { const r = p.resultats || {}, c = M.num(r.cupules), a = M.num(r.acceptees), pd = M.num(r.pondeuses);
+  const lignes = lots.map(p => { const r = p.resultats || {}, q = R.lotDe(p.id), c = M.num(r.cupules) ?? (q.length || null), a = M.num(r.acceptees), pd = q.length ? q.filter(x => ['Pondeuse', 'En réserve', 'Vendue'].includes(x.etat)).length : M.num(r.pondeuses);
     return { nom: p.nom, date: p.dateRef, cupules: c, acceptees: a, ruchettes: M.num(r.ruchettes), pondeuses: pd, acceptation: c > 0 && a != null ? Math.round(100 * a / c) : null, reussite: c > 0 && pd != null ? Math.round(100 * pd / c) : null }; });
   const S = k => lignes.reduce((s, x) => s + (x[k] || 0), 0), c = S('cupules');
   return { lignes, cupules: c, pondeuses: S('pondeuses'), reussite: c > 0 && lignes.some(x => x.pondeuses != null) ? Math.round(100 * S('pondeuses') / c) : null };

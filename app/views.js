@@ -134,7 +134,7 @@ function fiche(id) {
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
       return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
       lien('Toutes les pesées', '#/journaux/pesees', 'petit')),
-    carte(h('h2', {}, 'Reine'), q ? h('p', {}, `${q.race || 'Race inconnue'} · née en ${q.annee || '?'} · marquage ${q.couleur || '?'} · depuis ${M.dateFr(q.dateIntro)}`) : h('p', {}, 'Aucune reine enregistrée.'),
+    carte(h('h2', {}, 'Reine'), q ? [h('p', {}, `${q.numeroReine ? 'N° ' + q.numeroReine + ' · ' : ''}${q.race || 'Race inconnue'} · née en ${q.annee || '?'} · marquage ${q.couleur || '?'} · depuis ${M.dateFr(q.dateIntro)}`), (q.lignee || q.generation) && h('p', { class: 'discret' }, [q.lignee && 'lignée ' + q.lignee, q.generation].filter(Boolean).join(' · ')), lien('👑 Fiche de la reine', '#/fiche-reine/' + q.id, 'petit')] : h('p', {}, 'Aucune reine enregistrée.'),
       reines.map(x => h('p', { class: 'discret' }, `Ancienne : ${x.race || ''} ${x.annee || ''} ${x.couleur || ''}, jusqu’au ${M.dateFr(x.dateFin)} ${x.motifFin || ''}`))),
     carte(h('h2', {}, `Historique (${hist.length})`), hist.map(e => evenement(e)))];
 }
@@ -199,7 +199,10 @@ function traitement(id) {
 function reine(id) {
   const an = +M.aujourdhui().slice(0, 4);
   const b = brouillon('reine', id, { annee: an, couleur: M.couleurAnnee(an), race: 'Inconnue' });
+  const dispo = db.liste('reine').filter(x => !x.rucheId && !x.dateFin).map(x => [x.id, `${x.numeroReine || x.annee + ' ' + (x.couleur || '')} · ${x.etat || 'En réserve'}`]);
   return [titre('Reine : introduction ou remérage'), liste(b, 'rucheId', 'Ruche', optRuches()),
+    dispo.length > 0 && carte(h('b', {}, 'Reine déjà enregistrée (élevage, réserve)'), liste(b, 'reineId', 'La placer dans cette ruche', dispo), h('p', { class: 'discret' }, 'Si vous en choisissez une, les champs ci-dessous sont ignorés. Sinon une nouvelle reine est créée.')),
+    liste(b, 'mereId', 'Mère (facultatif)', db.liste('reine').map(x => [x.id, `${x.numeroReine || x.annee + ' ' + (x.couleur || '')}`])),
     choix(b, 'annee', 'Année de naissance', [an, an - 1, an - 2, an - 3]), choix(b, 'race', 'Race', M.RACES), choix(b, 'couleur', 'Marquage', M.COULEURS),
     choix(b, 'origine', 'Origine', M.ORIGINES_REINE), saisie(b, 'numeroReine', 'N° de la reine (dossard)'), saisie(b, 'lignee', 'Lignée maternelle'), saisie(b, 'lignePere', 'Lignée paternelle'),
     choix(b, 'fecondation', 'Fécondation', ['Insémination', 'Station dirigée', 'Libre']), choix(b, 'generation', 'Statut', ['F0 potentielle', 'F0 testée', 'F1', 'Autre']), choix(b, 'depuisStock', 'Prise dans les reines en réserve', [[true, 'Oui']]),

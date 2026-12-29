@@ -138,10 +138,19 @@ export async function enregistrerMesure({ rucheId, critere, valeur, date = aujou
   return db.sauver({ type: 'mesure', rucheId, rucherId: r.rucherId, critere, valeur: v, date, detail, meteo, notes });
 }
 
+// Parcours d'une reine : liste des ruches où elle a vécu (les anciennes saisies n'ont qu'une ligne, déduite de la ruche et des dates).
+export const parcoursDe = q => q.historique?.length ? q.historique : (q.rucheId || q.dateIntro) ? [{ rucheId: q.rucheId || null, du: q.dateIntro || null, au: q.dateFin || null, motif: q.motifFin || null }] : [];
+// Fin de la vie d'une reine dans sa ruche actuelle (remérage, réunion, retrait).
+export const fermer = (q, date, motif) => ({ ...q, rucheId: q.rucheId, dateFin: date, motifFin: motif || q.motifFin || null,
+  historique: parcoursDe(q).map((p, i, l) => i === l.length - 1 && !p.au ? { ...p, au: date, motif: motif || null } : p) });
+
 export async function remplacerReine(rucheId, reine, motif, date = aujourdhui()) {
   const r = db.lire(rucheId), ancienne = reineDe(rucheId), lot = [];
-  if (ancienne) lot.push({ ...ancienne, dateFin: date, motifFin: motif });
-  lot.push({ ...reine, type: 'reine', rucheId, dateIntro: date });
+  // Reine déjà connue (en élevage ou en réserve) : on la place, on ne crée pas de doublon.
+  if (reine.reineId) { const base = db.lire(reine.reineId); if (!base) throw new Error('Reine introuvable.'); const { reineId, depuisStock, ...autres } = reine; reine = { ...base, ...(autres.mereId ? { mereId: autres.mereId } : {}) }; }
+  if (ancienne && ancienne.id !== reine.id) lot.push(fermer(ancienne, date, motif));
+  const prec = parcoursDe(reine).map((p, i, l) => i === l.length - 1 && !p.au ? { ...p, au: date, motif: 'Déplacée' } : p);
+  lot.push({ ...reine, type: 'reine', rucheId, dateIntro: date, dateFin: null, motifFin: null, etat: reine.etat === 'Vierge' ? 'Vierge' : 'Pondeuse', historique: [...prec, { rucheId, du: date, au: null, motif: null }] });
   lot.push(op(rucheId, ancienne ? 'Remérage' : 'Introduction de reine',
     `${reine.race || ''} ${reine.annee || ''} ${motif || ''}`.trim(), date));
   if (reine.depuisStock) lot.push(mvt('Reines en réserve', -1, `Ruche ${r.numero}`, date));
@@ -184,7 +193,7 @@ export async function reunir(sourceId, cibleId, date = aujourdhui()) {
   const q = reineDe(sourceId);
   await db.sauver(maj, vide, op(cibleId, 'Réunion', `A reçu la ruche ${s.numero}`, date),
     op(sourceId, 'Réunion', `Réunie à la ruche ${c.numero}`, date),
-    ...(q ? [{ ...q, dateFin: date, motifFin: 'Réunion' }] : []));
+    ...(q ? [fermer(q, date, 'Réunion')] : []));
 }
 
 export async function renforcer(donneurId, receveurId, cadre, quantite, date = aujourdhui()) {
@@ -242,7 +251,7 @@ export function statistiques() {
 }
 
 // ---- Correction des saisies ----
-export const VERSION_APP = '14 · 28/12/2026';
+export const VERSION_APP = '15 · 29/12/2026';
 const ARTICLE_AJOUT = { batis: 'Cadres bâtis', gaufres: 'Cadres gaufrés', hausses: 'Hausses', partitions: 'Partitions' };
 const CLES_COMPTEURS = [...Object.keys(CADRES), 'hausses', 'partitions'];
 const derniereDate = (rucheId, sauf) => db.liste('visite').filter(v => v.rucheId === rucheId && v.id !== sauf).map(v => v.date).filter(Boolean).sort().pop() || null;

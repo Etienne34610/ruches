@@ -3,6 +3,7 @@ import * as db from './db.js';
 import * as M from './model.js';
 import * as PL from './plans.js';
 import { h, toast, bouton, lien, choix, compteur, saisie, liste } from './ui.js';
+import * as R from './reines.js';
 import { aller } from './views.js';
 
 const carte = (...c) => h('section', { class: 'carte' }, ...c);
@@ -71,7 +72,26 @@ function plan(id) {
     p.modele === 'elevage' && carte(h('h2', {}, 'Résultats du lot'), h('p', { class: 'discret' }, 'Pour mesurer le taux de réussite.'),
       compteur(res, 'cupules', 'Cupules transférées'), compteur(res, 'acceptees', 'Cellules acceptées'), compteur(res, 'ruchettes', 'Ruchettes garnies'), compteur(res, 'pondeuses', 'Reines pondeuses'),
       bouton('Enregistrer les résultats', async () => { await PL.resultatsLot(p, res); toast('Résultats enregistrés'); }, 'principal')),
+    p.modele === 'elevage' && reinesDuLot(p, res),
     bouton('Supprimer le plan', async () => { if (!confirm('Supprimer ce plan et ses tâches non faites ?')) return; await PL.supprimerPlan(id); aller('#/planifier'); }), lien('Retour', '#/planifier')];
+}
+
+const cr = {};
+// Reines produites par un lot : création en série, puis suivi cellule → vierge → pondeuse.
+function reinesDuLot(p, res) {
+  const lot = R.lotDe(p.id), maj = () => aller(location.hash), opt = R.toutes().map(q => [q.id, `${R.libelle(q)} · ${q.annee || '?'}`]);
+  if (!lot.length) {
+    if (cr.plan !== p.id) Object.assign(cr, { plan: p.id, mereId: (p.rucheId && M.reineDe(p.rucheId)?.id) || null, nb: M.num(res.acceptees) || M.num(res.cupules) || 10, prefixe: `${p.dateRef.slice(0, 4)}-L${p.lot || 1}` });
+    return carte(h('h2', {}, 'Reines du lot'), h('p', { class: 'discret' }, 'Créez une ligne par cellule royale : chaque reine aura sa fiche, sa mère et son état.'),
+      liste(cr, 'mereId', 'Reine mère (souche)', opt), compteur(cr, 'nb', 'Nombre de reines'), saisie(cr, 'prefixe', 'Préfixe des numéros'),
+      bouton('Créer les reines du lot', async () => { const n = await R.creerSerie({ lotId: p.id, mereId: cr.mereId, nb: cr.nb, prefixe: cr.prefixe, annee: p.dateRef.slice(0, 4), date: p.dateRef }); toast(`${n} reine(s) créée(s)`); maj(); }, 'principal'));
+  }
+  const n = e => lot.filter(q => R.etatDe(q) === e).length, vivantes = lot.filter(q => !q.dateFin).map(q => q.id);
+  return carte(h('h2', {}, `Reines du lot (${lot.length})`), h('p', {}, ['Cellule', 'Vierge', 'Pondeuse', 'En réserve', 'Ratée', 'Vendue'].filter(e => n(e)).map(e => `${n(e)} ${e.toLowerCase()}`).join(' · ')),
+    h('div', { class: 'deux' }, bouton('Toutes → vierges', async () => { await R.changerEtat(lot.filter(q => q.etat === 'Cellule').map(q => q.id), 'Vierge'); maj(); }, 'petit'),
+      bouton('Toutes → pondeuses', async () => { await R.changerEtat(lot.filter(q => !q.dateFin && q.etat !== 'Pondeuse').map(q => q.id), 'Pondeuse'); maj(); }, 'petit')),
+    lot.map(q => h('div', { class: 'tache' }, h('div', { class: 'tache-texte' }, h('a', { href: '#/fiche-reine/' + q.id }, h('strong', {}, R.libelle(q))), h('small', {}, R.etatDe(q) + (q.rucheId ? ' · ruche ' + db.lire(q.rucheId)?.numero : ''))),
+      !q.dateFin && bouton('✗ ratée', async () => { await R.changerEtat([q.id], 'Ratée'); maj(); }, 'petit'))), vivantes.length === 0 && h('p', { class: 'discret' }, 'Plus aucune reine vivante dans ce lot.'));
 }
 
 const ed = { cle: null, etapes: [] };
