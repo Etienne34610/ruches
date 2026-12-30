@@ -6,6 +6,8 @@ import { aller, descriptif, brouillon, brouillons, validations, validerBtn } fro
 import * as V from './voice.js';
 import * as P from './pilotage.js';
 import * as K from './kpi.js';
+import * as L from './lignees.js';
+import * as R from './reines.js';
 
 const ONGLETS = [['situation', 'Situation'], ['activite', 'Activité'], ['courbes', 'Courbes'], ['bilan', 'Bilan']];
 const TYPES = [['tout', 'Tout'], ['visites', '📋 Visites'], ['controles', '👁 Contrôles'], ['mesures', '🧪 Mesures'], ['nourrissements', '🍬 Nourrissements'], ['traitements', '💊 Traitements'], ['pesees', '⚖️ Pesées'], ['operations', '🔧 Opérations'], ['recoltes', '🍯 Récoltes']];
@@ -122,6 +124,7 @@ function pilotage(dans) {
     carte(h('h2', {}, 'Pertes'), pe.n ? h('p', {}, `${pe.n} colonie(s) morte(s) sur la période (${pe.taux} %)${pe.ruches.length ? ' : ruches ' + pe.ruches.join(', ') : ''}.`) : h('p', {}, 'Aucune colonie passée au statut « Morte » sur la période.')),
     carte(h('h2', {}, 'Efficacité des traitements varroa'), va.length ? [table(['Produit', 'Ruches', 'Comptage avant', 'Comptage après', 'Baisse'], va.map(x => [x.produit, x.n, x.avant, x.apres, x.baisse + ' %'])),
       h('p', { class: 'discret' }, 'Dernier comptage avant le traitement, premier comptage après sa fin (90 jours maximum).')] : h('p', { class: 'discret' }, 'Il faut, sur une même ruche, un comptage avant et un comptage après le traitement (produit « Comptage varroa », quantité = nombre de varroas).')),
+    carte(h('h2', {}, 'Lignées : performance des filles'), (m => m.length ? [table(['Mère', 'Filles', 'Score moyen', 'Bonnes ou excellentes'], m.slice(0, 5).map(x => [h('a', { href: '#/lignees/' + x.q.id }, R.libelle(x.q)), x.s.filles, x.s.score ?? '—', x.s.bonnes == null ? '—' : x.s.bonnes + ' %'])), lien('🧬 Camemberts et détail par mère', '#/lignees', 'petit')] : h('p', { class: 'discret' }, 'Dès que des reines ont une mère enregistrée, les performances de leurs filles apparaissent ici.'))(L.meres(M.aujourdhui().slice(0, 4)))),
     carte(h('h2', {}, 'Élevage de reines'), el.lignes.length ? table(['Lot', 'Cupules', 'Acceptées', 'Ruchettes', 'Pondeuses', 'Acceptation', 'Réussite'], el.lignes.map(x => [x.nom + ' · ' + M.dateFr(x.date), x.cupules ?? '—', x.acceptees ?? '—', x.ruchettes ?? '—', x.pondeuses ?? '—', x.acceptation == null ? '—' : x.acceptation + ' %', x.reussite == null ? '—' : x.reussite + ' %']))
       : h('p', { class: 'discret' }, 'Aucun lot sur la période. Les résultats se saisissent dans la fiche de chaque plan d’élevage.'))];
 }

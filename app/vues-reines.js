@@ -4,6 +4,8 @@ import * as M from './model.js';
 import * as R from './reines.js';
 import * as T from './testage.js';
 import { h, toast, bouton, lien, choix, compteur, saisie, liste } from './ui.js';
+import * as L from './lignees.js';
+import { camembert } from './graph.js';
 import { aller } from './views.js';
 
 const carte = (...c) => h('section', { class: 'carte' }, ...c);
@@ -47,7 +49,8 @@ function ficheReine(id) {
       q.rucheId && [choix(sel, 'motif', 'Fin de la reine', ['Âge', 'Mauvaise ponte', 'Agressivité', 'Morte', 'Réunion']), bouton('Retirer (fin de vie)', async () => { if (!sel.motif) throw new Error('Choisissez le motif.'); await R.retirer(id, sel.motif); maj(); })]),
     carte(h('h2', {}, 'Filiation'), h('p', {}, h('b', {}, 'Mère : '), mere ? lienReine(mere) : (q.lignee || '—')), R.ancetres(q).length > 1 && h('p', { class: 'discret' }, 'Ascendance : ' + R.ancetres(q).map(R.libelle).join(' ← ')),
       h('p', {}, h('b', {}, `Filles (${f.length}) : `), f.length ? f.slice(0, 30).map((x, i) => [i ? ', ' : '', lienReine(x)]) : '—'),
-      st.n > 0 && h('p', {}, `${st.pondeuses} fille(s) sur ${st.n} devenue(s) pondeuse(s), soit ${st.taux} %.`)),
+      st.n > 0 && h('p', {}, `${st.pondeuses} fille(s) sur ${st.n} devenue(s) pondeuse(s), soit ${st.taux} %.`),
+      f.length > 0 && [h('b', {}, 'Qualité des filles ' + an), camembert(L.repartition(L.descendance(id, L.indexClassement(an))), { taille: 140 }), lien('📊 Performances de la descendance', '#/lignees/' + id, 'petit')]),
     carte(h('h2', {}, 'Parcours'), parcours.length ? parcours.map(p => h('div', {}, `${nomRuche(p.rucheId)} · du ${M.dateFr(p.du)}${p.au ? ' au ' + M.dateFr(p.au) : ' (en cours)'}${p.motif ? ' · ' + p.motif : ''}`)) : h('p', { class: 'discret' }, 'Pas encore placée dans une ruche.')),
     rang && carte(h('h2', {}, 'Testage ' + an), h('p', {}, `Rang ${rang.rang} sur le classement, score ${rang.total} / 100${rang.role ? ' · ' + rang.role : ''}.`), lien('Voir le classement', '#/testage', 'petit'))];
 }

@@ -3,6 +3,8 @@ import * as db from './db.js';
 import * as M from './model.js';
 import * as PI from './pilotage.js';
 import * as PL from './plans.js';
+import * as R from './reines.js';
+import { carteIdentite } from './vues-identite.js';
 import * as S from './sync.js';
 import * as V from './voice.js';
 import * as P from './miel.js';
@@ -71,15 +73,17 @@ function accueil() {
     h('p', { class: 'discret' }, `${s.colonies} colonies · ${s.reines} reines · ${s.parAnnee.find(x => x[0] === an)?.[1] || 0} kg récoltés en ${an}`)];
 }
 
-const filtre = { texte: '', rucher: null, tout: false, etat: new Map() };
+export const filtre = { texte: '', rucher: null, tout: false, etat: new Map(), mere: null };
 function listeRuches() {
   const zone = h('div', {}), alertes = new Set(M.alertesPoids().map(a => a.ruche.id));
+  const meres = [...new Set(R.toutes().map(q => q.mereId).filter(Boolean))].map(id => db.lire(id)).filter(Boolean).map(q => [q.id, `${R.libelle(q)} (${R.filles(q.id).length} filles)`]);
   const pastille = r => !M.estActive(r) ? 'g' : alertes.has(r.id) ? 'r' : (j => j == null || j > 21 ? 'o' : 'v')(joursDepuis(r.derniereVisite));
   const dessiner = () => {
-    const l = M.ruches().filter(r => (filtre.tout || M.estActive(r)) && (!filtre.rucher || r.rucherId === filtre.rucher) && (!filtre.texte || String(r.numero).includes(filtre.texte)));
+    const filles = filtre.mere ? new Set(R.filles(filtre.mere).filter(R.enRuche).map(q => q.rucheId)) : null;
+    const l = M.ruches().filter(r => (filtre.tout || M.estActive(r)) && (!filtre.rucher || r.rucherId === filtre.rucher) && (!filtre.texte || String(r.numero).includes(filtre.texte)) && (!filles || filles.has(r.id)));
     const groupes = new Map();
     l.forEach(r => { const k = r.rucherId || ''; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(r); });
-    const dflt = l.length <= 60 || !!filtre.texte || !!filtre.rucher;
+    const dflt = l.length <= 60 || !!filtre.texte || !!filtre.rucher || !!filtre.mere;
     zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ruche(s) · `, h('i', { class: 'pt v' }), ' à jour ', h('i', { class: 'pt o' }), ' à visiter ', h('i', { class: 'pt r' }), ' alerte ', h('i', { class: 'pt g' }), ' inactive'),
       ...[...groupes.keys()].sort((a, b) => M.rucher(a).localeCompare(M.rucher(b), 'fr')).flatMap(k => {
         const g = groupes.get(k), ouvert = filtre.etat.has(k) ? filtre.etat.get(k) : dflt, na = g.filter(r => alertes.has(r.id)).length;
@@ -95,6 +99,8 @@ function listeRuches() {
   dessiner();
   return [h('div', { class: 'entete-liste' }, titre('Ruches'), h('a', { class: 'bouton pc-seul', href: '#/editer' }, '+ Nouvelle ruche / ruchette / RBC')), i,
     choix(filtre, 'rucher', 'Rucher', optRuchers(), dessiner),
+    meres.length > 0 && liste(filtre, 'mere', 'Filles de la mère', meres, () => { dessiner(); aller('#/ruches'); }),
+    filtre.mere && carte(h('p', {}, '👑 Filles de ', h('b', {}, R.libelle(db.lire(filtre.mere) || {})), ' uniquement.'), lien('📊 Performances de la descendance', '#/lignees/' + filtre.mere, 'principal'), bouton('Voir toutes les ruches', () => { filtre.mere = null; aller('#/ruches'); }, 'petit')),
     choix(filtre, 'tout', 'Afficher', [[false, 'Actives'], [true, 'Toutes']], () => { filtre.tout = !!filtre.tout; dessiner(); }), zone,
     h('a', { class: 'fab', href: '#/editer', 'aria-label': 'Nouvelle ruche' }, '+')];
 }
@@ -125,10 +131,7 @@ function fiche(id) {
   const total = M.somme(db.liste('recolte').filter(x => x.rucheId === id), x => x.poids);
   const info = (l, v) => h('div', {}, h('small', {}, l), h('b', {}, v ?? '—'));
   return [titre(`Ruche ${r.numero}`),
-    carte(h('p', {}, `${r.modele || 'Type à préciser'} · ${M.rucher(r.rucherId)} · ${r.statut || 'statut à préciser'}`),
-      h('div', { class: 'infos' }, Object.entries(M.CADRES).map(([k, n]) => info(n, r[k])), info('Hausses', r.hausses), info('Partitions', r.partitions), info('Force', r.force), info('Poids (kg)', M.peseesDe(id).at(-1)?.poids), info('Récolté (kg)', total)),
-      h('p', { class: 'discret' }, `Dernière visite : ${M.dateFr(r.derniereVisite)} · Origine : ${r.origine || '—'} · Créée : ${M.dateFr(r.dateCreation)}`),
-      r.aVerifier && h('p', { class: 'alerte' }, 'À vérifier : ' + r.aVerifier)),
+    ...carteIdentite(r),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
       lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('🚚 Déplacer', '#/deplacer/' + id), lien('🧪 Mesures', '#/mesure/' + id), lien('✏️ Modifier', '#/editer/' + id)),
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);

@@ -122,3 +122,13 @@ h2.rouge{color:#a32020}.carte-ici{border-left:6px solid var(--accent,#c58a00)}
 .etiquettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.etiquette{border:1px dashed #999;border-radius:8px;padding:8px;text-align:center;background:#fff;break-inside:avoid}.etiquette svg{width:120px;height:120px}.etiquette b{display:block;font-size:20px}.etiquette small{color:#555}
 .camera{width:100%;max-height:50vh;background:#000;border-radius:12px}
 @media print{.etiquettes{grid-template-columns:repeat(3,1fr);gap:4mm}.etiquette{padding:3mm}.etiquette svg{width:34mm;height:34mm}.etiquette b{font-size:16pt}}
+
+/* v16 : carte d'identité, camembert, lignées */
+.identite .id-tete{display:flex;gap:8px;align-items:center;font-size:18px;font-weight:700}.id3{display:grid;grid-template-columns:1fr;gap:10px;margin:8px 0}
+.id-bloc{background:#faf6ea;border:1px solid var(--bord);border-radius:12px;padding:10px}.id-bloc h3{margin:0 0 6px;font-size:16px;color:var(--doux);text-transform:uppercase;letter-spacing:.04em}
+.id-gros{font-size:22px;font-weight:800;margin:0 0 6px}.id-gros a{color:inherit}.kv{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted var(--bord)}.kv small{color:var(--doux)}.kv b{text-align:right}
+details.plie{margin-top:8px}details.plie summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}details.plie .infos{margin-top:6px}
+.camembert{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:8px 0}.camembert ul{list-style:none;margin:0;padding:0}.camembert li{display:flex;gap:8px;align-items:center;padding:2px 0}.camembert i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.pile{display:flex;width:120px;height:14px;border-radius:7px;overflow:hidden;background:#e6e0d2}.pile i{display:block;height:100%}
+@media(min-width:900px){.id3{grid-template-columns:repeat(3,1fr)}}
+.chips-cle{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips-cle span{background:#f1ece0;border-radius:999px;padding:6px 12px;font-weight:700;font-size:16px}
