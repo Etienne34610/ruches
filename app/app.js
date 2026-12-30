@@ -31,6 +31,15 @@ function marquerNav(nom) {
   [...nav.children].forEach((a, i) => { a.classList.toggle('a', i === m); a.classList.toggle('apc', i === (pc >= 0 ? pc : m)); });
 }
 Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes, routesRucher, routesDocuments, routesPlans, routesTestage, routesQr, routesReines, routesLignees, routesSelection, routesHistorique);
+// Bouton Retour : revient à l'écran précédent de l'application, sinon à l'écran « parent » (liste des ruches depuis une fiche, etc.).
+const pile = [], retour = document.getElementById('retour'); let enRetour = false;
+const parent = h0 => { const [, nom = '', id] = h0.split('/'); return ({ ruche: '#/ruches', 'fiche-reine': '#/reines', lignees: '#/lignees', historique: '#/ruche/' + id, 'fin-colonie': '#/ruche/' + id, tournee: '#/ruchers' })[nom] || (nom === 'ruches' || nom === '' ? '#/' : '#/plus'); };
+function suivrePile() {
+  const hh = location.hash || '#/';
+  if ((!enRetour || !pile.length) && pile.at(-1) !== hh) pile.push(hh); enRetour = false; if (pile.length > 40) pile.shift();
+  retour.hidden = hh === '#/' || hh === '#';
+}
+retour.onclick = () => { const hh = location.hash || '#/'; pile.pop(); const cible = pile.length ? pile.at(-1) : parent(hh); enRetour = true; if (cible === location.hash) { enRetour = false; dispatchEvent(new Event('hashchange')); } else location.hash = cible; };
 let tour = 0, dernier = '';
 async function afficher() {
   const n = ++tour, [, nom = '', id] = location.hash.split('/');
@@ -63,7 +72,7 @@ setInterval(synchro, 5 * 60000);
 const reseau = () => document.getElementById('reseau').textContent = navigator.onLine ? 'En ligne' : 'Hors ligne';
 addEventListener('online', reseau); addEventListener('offline', reseau); reseau();
 
-addEventListener('hashchange', afficher);
-db.ouvrir().then(async () => { await afficher(); synchro(); document.body.dataset.pret = '1'; })
+addEventListener('hashchange', () => { suivrePile(); afficher(); });
+db.ouvrir().then(async () => { suivrePile(); await afficher(); synchro(); document.body.dataset.pret = '1'; })
   .catch(e => toast('Base locale inaccessible : ' + e.message, true));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(reg => addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); })).catch(console.warn);
