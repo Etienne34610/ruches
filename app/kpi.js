@@ -32,7 +32,8 @@ export function production(dans) {
 export function pertes(dans) {
   const l = db.liste('operation').filter(o => o.nature === 'Statut' && /→ Morte$/.test(o.detail || '') && dans(o));
   const actives = M.ruches().filter(M.estActive).length;
-  return { n: l.length, taux: actives + l.length ? arrondi(100 * l.length / (actives + l.length)) : null, ruches: l.map(o => db.lire(o.rucheId)?.numero).filter(Boolean) };
+  return { n: l.length, taux: actives + l.length ? arrondi(100 * l.length / (actives + l.length)) : null, ruches: l.map(o => db.lire(o.rucheId)?.numero).filter(Boolean),
+    causes: Object.entries(l.reduce((c, o) => { const k = o.cause || 'Non précisée'; c[k] = (c[k] || 0) + 1; return c; }, {})).sort((a, b) => b[1] - a[1]) };
 }
 // Efficacité d'un traitement : dernier comptage avant le début, premier comptage après la fin (dans les 90 jours).
 export function varroa(dans) {

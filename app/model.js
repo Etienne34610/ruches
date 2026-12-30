@@ -144,11 +144,25 @@ export const parcoursDe = q => q.historique?.length ? q.historique : (q.rucheId 
 export const fermer = (q, date, motif) => ({ ...q, rucheId: q.rucheId, dateFin: date, motifFin: motif || q.motifFin || null,
   historique: parcoursDe(q).map((p, i, l) => i === l.length - 1 && !p.au ? { ...p, au: date, motif: motif || null } : p) });
 
-export async function remplacerReine(rucheId, reine, motif, date = aujourdhui()) {
+// Causes de fin d'une reine (mort ou retrait) et de mort d'une colonie.
+export const MOTIFS_FIN_REINE = ['Cause inconnue', 'Maladie', 'Varroa', 'Frelon asiatique', 'Faim', 'Froid / humidité', 'Pillage', 'Prédateur (autre)', 'Écrasée / accident', 'Disparue (orpheline)', 'Essaimage', 'Remérage', 'Remplacement', 'Âge', 'Mauvaise ponte', 'Agressivité', 'Réunion', 'Vendue', 'Mort de la colonie'];
+export const CAUSES_COLONIE = ['Cause inconnue', 'Famine', 'Varroa / virus', 'Maladie (loque, nosema…)', 'Frelon asiatique', 'Pillage', 'Orpheline / bourdonneuse', 'Froid / humidité', 'Essaimage / désertion', 'Pesticides', 'Vol / vandalisme'];
+export const numeroReineLibre = (n, sauf) => !n || !db.liste('reine').some(x => x.id !== sauf && String(x.numeroReine || '').trim().toLowerCase() === String(n).trim().toLowerCase());
+// Fin de colonie : statut Morte, date et cause, et fin de sa reine avec la même cause.
+export async function finColonie(rucheId, { date = aujourdhui(), cause = 'Cause inconnue', notes = '' } = {}) {
+  const r = db.lire(rucheId); if (!r) throw new Error('Ruche introuvable.'); const q = reineDe(rucheId), lot = [];
+  lot.push({ ...r, statut: 'Morte', dateMort: date, causeMort: cause });
+  lot.push({ ...op(rucheId, 'Statut', `${r.statut || '—'} → Morte`, date), cause, notes: notes || null });
+  if (q) lot.push({ ...fermer(q, date, cause), notesFin: notes || null });
+  await db.sauver(...lot);
+}
+
+export async function remplacerReine(rucheId, reine, motif, date = aujourdhui(), dateFinAncienne = null) {
   const r = db.lire(rucheId), ancienne = reineDe(rucheId), lot = [];
+  if (!reine.reineId && reine.numeroReine && !numeroReineLibre(reine.numeroReine)) throw new Error(`Le numéro de reine ${reine.numeroReine} existe déjà.`);
   // Reine déjà connue (en élevage ou en réserve) : on la place, on ne crée pas de doublon.
   if (reine.reineId) { const base = db.lire(reine.reineId); if (!base) throw new Error('Reine introuvable.'); const { reineId, depuisStock, ...autres } = reine; reine = { ...base, ...(autres.mereId ? { mereId: autres.mereId } : {}) }; }
-  if (ancienne && ancienne.id !== reine.id) lot.push(fermer(ancienne, date, motif));
+  if (ancienne && ancienne.id !== reine.id) lot.push(fermer(ancienne, dateFinAncienne || date, motif));
   const prec = parcoursDe(reine).map((p, i, l) => i === l.length - 1 && !p.au ? { ...p, au: date, motif: 'Déplacée' } : p);
   lot.push({ ...reine, type: 'reine', rucheId, dateIntro: date, dateFin: null, motifFin: null, etat: reine.etat === 'Vierge' ? 'Vierge' : 'Pondeuse', historique: [...prec, { rucheId, du: date, au: null, motif: null }] });
   lot.push(op(rucheId, ancienne ? 'Remérage' : 'Introduction de reine',
@@ -251,7 +265,7 @@ export function statistiques() {
 }
 
 // ---- Correction des saisies ----
-export const VERSION_APP = '17 · 30/12/2026';
+export const VERSION_APP = '18 · 30/12/2026';
 const ARTICLE_AJOUT = { batis: 'Cadres bâtis', gaufres: 'Cadres gaufrés', hausses: 'Hausses', partitions: 'Partitions' };
 const CLES_COMPTEURS = [...Object.keys(CADRES), 'hausses', 'partitions'];
 const derniereDate = (rucheId, sauf) => db.liste('visite').filter(v => v.rucheId === rucheId && v.id !== sauf).map(v => v.date).filter(Boolean).sort().pop() || null;

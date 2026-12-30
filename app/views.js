@@ -38,8 +38,8 @@ export const validations = {
   }, 'Intervention enregistrée', '#/'),
   reine: () => { const id = brouillons.reine.rucheId; return valider('reine', async b => {
     if (!b.rucheId) throw new Error('Choisissez une ruche.');
-    const { rucheId, motif, date, ajouts, ...reine } = b;
-    await M.remplacerReine(rucheId, reine, motif, date);
+    const { rucheId, motif, date, dateMort, ajouts, ...reine } = b;
+    await M.remplacerReine(rucheId, reine, motif, date, dateMort || null);
   }, 'Reine enregistrée', '#/ruche/' + id); },
   essaim: () => valider('essaim', b => M.creerEssaim({ ...b, sourceId: b.rucheId, preleve: b }), 'Essaim créé', '#/ruches'),
 };
@@ -86,12 +86,12 @@ function listeRuches() {
     const dflt = l.length <= 60 || !!filtre.texte || !!filtre.rucher || !!filtre.mere;
     zone.replaceChildren(h('p', { class: 'discret' }, `${l.length} ruche(s) · `, h('i', { class: 'pt v' }), ' à jour ', h('i', { class: 'pt o' }), ' à visiter ', h('i', { class: 'pt r' }), ' alerte ', h('i', { class: 'pt g' }), ' inactive'),
       ...[...groupes.keys()].sort((a, b) => M.rucher(a).localeCompare(M.rucher(b), 'fr')).flatMap(k => {
-        const g = groupes.get(k), ouvert = filtre.etat.has(k) ? filtre.etat.get(k) : dflt, na = g.filter(r => alertes.has(r.id)).length;
+        const g = groupes.get(k), reinesActives = new Map(db.liste('reine').filter(q => q.rucheId && !q.dateFin).map(q => [q.rucheId, q])), ouvert = filtre.etat.has(k) ? filtre.etat.get(k) : dflt, na = g.filter(r => alertes.has(r.id)).length;
         return [h('button', { type: 'button', class: 'groupe', 'aria-expanded': String(ouvert), onclick: () => { filtre.etat.set(k, !ouvert); dessiner(); } },
           h('b', {}, `${ouvert ? '▾' : '▸'} ${M.rucher(k)}`), h('small', {}, `${g.length} ruche(s)${na ? ` · ${na} alerte(s)` : ''}`)),
           ...(ouvert ? g.slice(0, 150).map(r => { const j = joursDepuis(r.derniereVisite);
             return h('a', { class: 'ligne', href: '#/ruche/' + r.id }, h('b', { class: 'numero' }, r.numero),
-              h('span', {}, h('strong', {}, r.statut || 'Statut à préciser'), h('small', {}, `${r.modele || '?'} · ${j == null ? 'jamais visitée' : j === 0 ? 'visitée aujourd’hui' : `visitée il y a ${j} j`}${alertes.has(r.id) ? ' · ⚠️ poids' : ''}`)),
+              h('span', {}, h('strong', {}, r.statut || 'Statut à préciser'), h('small', {}, `${reinesActives.has(r.id) ? '👑 ' + R.libelle(reinesActives.get(r.id)) : 'sans reine'} · ${r.modele || '?'} · ${j == null ? 'jamais visitée' : j === 0 ? 'visitée aujourd’hui' : `visitée il y a ${j} j`}${alertes.has(r.id) ? ' · ⚠️ poids' : ''}`)),
               h('i', { class: 'pt ' + pastille(r), 'aria-hidden': 'true' })); }) : []),
           ...(ouvert && g.length > 150 ? [h('p', {}, 'Affinez avec la recherche.')] : [])]; }));
   };
@@ -133,7 +133,7 @@ function fiche(id) {
   return [titre(`Ruche ${r.numero}`),
     ...carteIdentite(r),
     h('div', { class: 'grille' }, lien('📋 Visite', '#/visite/' + id), lien('🍯 Récolte', '#/recolte/' + id), lien('🐝 Essaim', '#/essaim/' + id),
-      lien('👑 Reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('🚚 Déplacer', '#/deplacer/' + id), lien('🧪 Mesures', '#/mesure/' + id), lien('⚖️ Comparer', '#/comparer/ruches-' + id), lien('✏️ Modifier', '#/editer/' + id)),
+      lien('👑 Changer la reine', '#/reine/' + id), lien('⚖️ Pesée', '#/pesee/' + id), lien('💊 Soin', '#/traitement/' + id), lien('🚚 Déplacer', '#/deplacer/' + id), lien('🧪 Mesures', '#/mesure/' + id), lien('⚖️ Comparer', '#/comparer/ruches-' + id), lien('📜 Historique', '#/historique/' + id), lien('☠️ Colonie morte', '#/fin-colonie/' + id), lien('✏️ Modifier', '#/editer/' + id)),
     M.peseesDe(id).length > 0 && carte(h('h2', {}, 'Poids de la ruche'), (l => { const max = Math.max(...l.map(p => p.poids)); return l.slice(-10).map(p => { const v = M.variation(p);
       return h('div', { class: 'barre' }, h('span', {}, M.dateFr(p.date)), h('i', {}, h('em', { style: `width:${100 * p.poids / max}%` })), h('b', {}, `${p.poids} kg${v ? ' (' + (v.kg > 0 ? '+' : '') + v.kg + ')' : ''}`)); }); })(M.peseesDe(id)),
       lien('Toutes les pesées', '#/journaux/pesees', 'petit')),
@@ -203,13 +203,13 @@ function reine(id) {
   const an = +M.aujourdhui().slice(0, 4);
   const b = brouillon('reine', id, { annee: an, couleur: M.couleurAnnee(an), race: 'Inconnue' });
   const dispo = db.liste('reine').filter(x => !x.rucheId && !x.dateFin).map(x => [x.id, `${x.numeroReine || x.annee + ' ' + (x.couleur || '')} · ${x.etat || 'En réserve'}`]);
-  return [titre('Reine : introduction ou remérage'), liste(b, 'rucheId', 'Ruche', optRuches()),
+  return [titre('Changer ou introduire la reine d’une ruche'), liste(b, 'rucheId', 'Ruche', optRuches()),
     dispo.length > 0 && carte(h('b', {}, 'Reine déjà enregistrée (élevage, réserve)'), liste(b, 'reineId', 'La placer dans cette ruche', dispo), h('p', { class: 'discret' }, 'Si vous en choisissez une, les champs ci-dessous sont ignorés. Sinon une nouvelle reine est créée.')),
     liste(b, 'mereId', 'Mère (facultatif)', db.liste('reine').map(x => [x.id, `${x.numeroReine || x.annee + ' ' + (x.couleur || '')}`])),
     choix(b, 'annee', 'Année de naissance', [an, an - 1, an - 2, an - 3]), choix(b, 'race', 'Race', M.RACES), choix(b, 'couleur', 'Marquage', M.COULEURS),
     choix(b, 'origine', 'Origine', M.ORIGINES_REINE), saisie(b, 'numeroReine', 'N° de la reine (dossard)'), saisie(b, 'lignee', 'Lignée maternelle'), saisie(b, 'lignePere', 'Lignée paternelle'),
     choix(b, 'fecondation', 'Fécondation', ['Insémination', 'Station dirigée', 'Libre']), choix(b, 'generation', 'Statut', ['F0 potentielle', 'F0 testée', 'F1', 'Autre']), choix(b, 'depuisStock', 'Prise dans les reines en réserve', [[true, 'Oui']]),
-    choix(b, 'motif', 'Motif', ['Âge', 'Orpheline', 'Mauvaise ponte', 'Agressivité', 'Première introduction']), saisie(b, 'date', 'Date', 'date'), validerBtn('reine')];
+    liste(b, 'motif', 'Cause de fin de l’ancienne reine (si elle est remplacée)', [...M.MOTIFS_FIN_REINE.map(x => [x, x]), ['Première introduction', 'Première introduction (pas d’ancienne reine)']]), saisie(b, 'date', 'Date d’introduction de la nouvelle reine', 'date'), saisie(b, 'dateMort', 'Date de mort de l’ancienne reine (si différente)', 'date'), validerBtn('reine')];
 }
 function essaim(id) {
   const b = brouillon('essaim', id, { numero: M.prochainNumero(), modele: 'Ruchette' });

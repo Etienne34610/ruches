@@ -21,7 +21,7 @@ export function carteIdentite(r) {
       kv('Née en', `${q.annee || '?'}${R.age(q) != null ? ` · ${R.age(q)} an(s)` : ''}`), kv('Marquage · race', [q.couleur, q.race].filter(Boolean).join(' · ')), kv('Statut', q.generation), kv('Lignée', q.lignee),
       kv('Mère', mere ? h('a', { href: '#/fiche-reine/' + mere.id }, R.libelle(mere)) : null), kv('Qualité', r.qualiteReine), kv('En ruche depuis', M.dateFr(q.dateIntro))]
     : [h('p', { class: 'id-gros' }, 'Aucune reine'), lien('Introduire une reine', '#/reine/' + r.id, 'petit')];
-  return [h('div', { class: 'carte identite' }, h('div', { class: 'id-tete' }, h('i', { class: 'pt ' + st.couleur, 'aria-hidden': 'true' }), h('span', {}, `${r.modele || 'Type à préciser'} · ${M.rucher(r.rucherId)} · ${r.statut || 'statut à préciser'}`)),
+  return [h('div', { class: 'carte identite' }, h('div', { class: 'id-tete' }, h('i', { class: 'pt ' + st.couleur, 'aria-hidden': 'true' }), h('span', {}, `${q ? '👑 ' + R.libelle(q) : 'Sans reine'} · ${r.modele || 'Type à préciser'} · ${M.rucher(r.rucherId)} · ${r.statut || 'statut à préciser'}`)),
       h('p', { class: 'discret' }, j == null ? 'Jamais visitée' : j === 0 ? 'Visitée aujourd’hui' : `Dernière visite il y a ${j} j`, st.couleur === 'o' ? ' · à visiter' : st.couleur === 'r' ? ' · en retard' : ''),
       alertes.length > 0 && h('p', { class: 'alerte' }, alertes.join(' · ')),
       h('div', { class: 'chips-cle' }, [q && `👑 ${R.libelle(q)}${q.annee ? ' · ' + q.annee : ''}`, cadres && `Force : ${cadres}`, `Récolte ${virg(kgAn)} kg`, x?.total != null && `Testage ${x.total}/100`, mere && `Mère ${R.libelle(mere)}`].filter(Boolean).map(t => h('span', {}, t))),

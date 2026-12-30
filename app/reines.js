@@ -15,12 +15,12 @@ export const parNumero = n => toutes().find(q => String(q.numeroReine).toLowerCa
 
 export async function creerReine(d) {
   if (!d.annee) throw new Error('Année de naissance obligatoire.');
-  if (d.numeroReine && parNumero(d.numeroReine)) throw new Error(`Le numéro ${d.numeroReine} existe déjà.`);
+  if (d.numeroReine && !M.numeroReineLibre(d.numeroReine)) throw new Error(`Le numéro ${d.numeroReine} existe déjà.`);
   return db.sauver({ ...d, type: 'reine', annee: +d.annee, etat: d.etat || 'En réserve', rucheId: null });
 }
 export async function modifierReine(id, champs) {
   const q = db.lire(id), n = { ...q, ...champs };
-  if (champs.numeroReine && toutes().some(x => x.id !== id && String(x.numeroReine).toLowerCase() === String(champs.numeroReine).toLowerCase())) throw new Error(`Le numéro ${champs.numeroReine} existe déjà.`);
+  if (champs.numeroReine && !M.numeroReineLibre(champs.numeroReine, id)) throw new Error(`Le numéro ${champs.numeroReine} existe déjà.`);
   if (champs.mereId === id) throw new Error('Une reine ne peut pas être sa propre mère.');
   await db.sauver(n);
 }
@@ -29,7 +29,7 @@ export async function creerSerie({ lotId = null, mereId = null, nb, annee, prefi
   const n = +nb;
   if (!(n >= 1 && n <= 200)) throw new Error('Entre 1 et 200 reines.');
   const mere = mereId && db.lire(mereId), an = +annee || +date.slice(0, 4), pref = (prefixe || `${an}`).trim();
-  const deja = toutes().filter(q => q.numeroReine?.startsWith(pref + '-')).length;
+  const deja = Math.max(0, ...toutes().filter(q => q.numeroReine?.startsWith(pref + '-')).map(q => parseInt(q.numeroReine.slice(pref.length + 1)) || 0));
   const l = Array.from({ length: n }, (_, i) => ({ type: 'reine', id: db.uid(), numeroReine: `${pref}-${deja + i + 1}`, annee: an, couleur: M.couleurAnnee(an), race: race || mere?.race || 'Inconnue',
     origine: 'Élevage interne', etat, mereId: mere?.id || null, lignee: mere?.lignee || null, lotId, fecondation: fecondation || null, generation: generation || null, dateNaissance: date, rucheId: null }));
   await db.sauver(...l);
@@ -42,9 +42,9 @@ export async function changerEtat(ids, etat, date = M.aujourdhui()) {
   await db.sauver(...l);
 }
 export const installer = (reineId, rucheId, date = M.aujourdhui()) => M.remplacerReine(rucheId, { reineId }, 'Reine en réserve', date);
-export async function retirer(id, motif, date = M.aujourdhui()) {
+export async function retirer(id, motif, date = M.aujourdhui(), notes = null) {
   const q = db.lire(id); if (!q) throw new Error('Reine introuvable.');
-  await db.sauver(M.fermer(q, date, motif || 'Retirée'));
+  await db.sauver({ ...M.fermer(q, date, motif || 'Cause inconnue'), notesFin: notes || q.notesFin || null });
 }
 // Réussite des filles d'une reine : combien sont devenues pondeuses.
 export function reussiteMere(id) {
