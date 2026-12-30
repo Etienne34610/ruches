@@ -132,3 +132,6 @@ details.plie{margin-top:8px}details.plie summary{cursor:pointer;font-weight:700;
 .pile{display:flex;width:120px;height:14px;border-radius:7px;overflow:hidden;background:#e6e0d2}.pile i{display:block;height:100%}
 @media(min-width:900px){.id3{grid-template-columns:repeat(3,1fr)}}
 .chips-cle{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips-cle span{background:#f1ece0;border-radius:999px;padding:6px 12px;font-weight:700;font-size:16px}
+table.compar th{text-align:left;font-weight:600}
+table.compar td.meilleur{background:#dff2e3;font-weight:700}
+.grille2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}

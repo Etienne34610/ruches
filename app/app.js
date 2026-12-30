@@ -13,6 +13,7 @@ import { routesTestage } from './vues-testage.js';
 import { routesQr } from './vues-qr.js';
 import { routesReines } from './vues-reines.js';
 import { routesLignees } from './vues-lignees.js';
+import { routesSelection } from './vues-selection.js';
 import { executer } from './assistant.js';
 import { h, toast } from './ui.js';
 
@@ -20,7 +21,7 @@ const ecran = document.getElementById('ecran');
 // Barre de navigation : en bas sur téléphone, à gauche sur PC (les entrées « pc » n'y apparaissent que sur grand écran).
 const NAV = [['#/', '🏠', 'Accueil', ['']], ['#/ruches', '🐝', 'Ruches', ['ruches', 'ruche', 'editer', 'tournee', 'deplacer']],
   ['#/journaux', '🗂️', 'Journaux', ['journaux', 'corriger', 'courbes', 'pesee']], ['#/miel', '🍯', 'Miel et ventes', ['miel', 'vente', 'pot', 'inventaire']], ['#/factures', '🧾', 'Factures et lots', ['factures', 'facture-nouvelle', 'facture', 'lots', 'lot', 'lot-nouveau', 'magasins', 'entreprise'], 1],
-  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/documents', '📑', 'Documents officiels', ['documents', 'doc'], 1], ['#/plus', '⋯', 'Plus', ['plus', 'planifier', 'taches', 'plan', 'plan-nouveau', 'modeles', 'testage', 'mesure', 'etiquettes', 'scanner', 'reines', 'fiche-reine', 'reine-nouvelle', 'modifier-reine', 'lignees']], ['#/reglages', '⚙️', 'Réglages', ['reglages', 'calendrier'], 1]];
+  ['#/stocks', '📦', 'Stocks et cire', ['stocks'], 1], ['#/documents', '📑', 'Documents officiels', ['documents', 'doc'], 1], ['#/plus', '⋯', 'Plus', ['plus', 'planifier', 'taches', 'plan', 'plan-nouveau', 'modeles', 'testage', 'mesure', 'etiquettes', 'scanner', 'reines', 'fiche-reine', 'reine-nouvelle', 'modifier-reine', 'lignees', 'selection', 'comparer']], ['#/reglages', '⚙️', 'Réglages', ['reglages', 'calendrier'], 1]];
 const nav = document.getElementById('nav');
 nav.append(...NAV.map(([href, ico, lib, , pc]) => h('a', { href, class: pc ? 'pc' : '' }, h('b', {}, ico), lib)));
 function marquerNav(nom) {
@@ -28,7 +29,7 @@ function marquerNav(nom) {
   const m = mobile >= 0 ? mobile : NAV.findIndex(x => x[0] === '#/plus');
   [...nav.children].forEach((a, i) => { a.classList.toggle('a', i === m); a.classList.toggle('apc', i === (pc >= 0 ? pc : m)); });
 }
-Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes, routesRucher, routesDocuments, routesPlans, routesTestage, routesQr, routesReines, routesLignees);
+Object.assign(routes, routesMiel, routesFactures, routesJournaux, routesCourbes, routesRucher, routesDocuments, routesPlans, routesTestage, routesQr, routesReines, routesLignees, routesSelection);
 let tour = 0, dernier = '';
 async function afficher() {
   const n = ++tour, [, nom = '', id] = location.hash.split('/');

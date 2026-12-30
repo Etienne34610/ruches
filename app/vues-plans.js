@@ -42,6 +42,7 @@ function planifier() {
 }
 
 const np = { cle: 'elevage', dateRef: M.aujourdhui(), nb: 1, intervalle: 15, rucheId: null, rucherId: null };
+export function preparerPlan({ cle = 'elevage', rucheId = null } = {}) { np.cle = cle; np.rucheId = rucheId; }
 function planNouveau() {
   if (!np.cle) np.cle = 'elevage';
   const m = PL.modele(np.cle), maj = () => aller('#/plan-nouveau');

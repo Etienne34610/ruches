@@ -133,7 +133,7 @@ function tournee(id) {
 function plus() {
   const g = (i, t, href) => h('a', { class: 'bouton', href }, h('span', { class: 'ico' }, i), t);
   return [h('h1', {}, 'Plus'), h('div', { class: 'gros' }, g('🐝', 'Essaim', '#/essaim'), g('👑', 'Reine', '#/reine'), g('🔁', 'Opérations', '#/operations'), g('📦', 'Stocks et cire', '#/stocks'),
-    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'À planifier', '#/planifier'), g('👑', 'Reines', '#/reines'), g('🧬', 'Lignées des mères', '#/lignees'), g('🧪', 'Testage et sélection', '#/testage'), g('🏷️', 'Étiquettes QR', '#/etiquettes'), g('📷', 'Scanner une ruche', '#/scanner'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
+    g('🧾', 'Factures et lots', '#/factures'), g('📊', 'Bilan', '#/bilan'), g('🚚', 'Déplacer des ruches', '#/deplacer'), g('📍', 'Ruchers', '#/ruchers'), g('✅', 'À planifier', '#/planifier'), g('👑', 'Reines', '#/reines'), g('🧬', 'Lignées des mères', '#/lignees'), g('🎯', 'Sélection de la saison', '#/selection'), g('⚖️', 'Comparer', '#/comparer'), g('🧪', 'Testage et sélection', '#/testage'), g('🏷️', 'Étiquettes QR', '#/etiquettes'), g('📷', 'Scanner une ruche', '#/scanner'), g('📓', 'Notes', '#/journal'), g('📑', 'Documents officiels', '#/documents'), g('⚙️', 'Réglages', '#/reglages'))];
 }
 
 // ---- Déplacer des ruches (transhumance, hivernage, stockage…) ----

@@ -28,10 +28,11 @@ function lignees(id) {
       carte(h('h2', {}, 'Les filles'), d.length ? table(['Fille', 'Ruche', 'Score', 'Qualité', 'Douceur', 'Varroa', 'Hyg. %', 'Miel kg'], d.map(f => [h('a', { href: '#/fiche-reine/' + f.q.id }, R.libelle(f.q)), f.r ? h('a', { href: '#/ruche/' + f.r.id }, f.r.numero) : R.etatDe(f.q),
         f.score ?? '—', f.niveau, ...['douceur', 'varroa', 'hygiene', 'miel'].map(k => f.x?.v[k] ? virg(Math.round(f.x.v[k].moy * 10) / 10) : '—')])) : h('p', {}, 'Aucune fille enregistrée.'),
         bouton('🐝 Voir les ruches filles dans la liste', () => { filtre.mere = id; filtre.tout = false; filtre.rucher = null; filtre.texte = ''; aller('#/ruches'); }, 'principal')),
-      lien('Toutes les lignées', '#/lignees'), lien('Fiche de la mère', '#/fiche-reine/' + id)];
+      lien('Toutes les lignées', '#/lignees'), lien('⚖️ Comparer', '#/comparer/lignees-' + id), lien('Fiche de la mère', '#/fiche-reine/' + id)];
   }
   const l = L.meres(lf.an), toutes = l.flatMap(m => m.d);
   return [h('h1', {}, 'Lignées des mères'), annees(), l.length ? [carte(h('h2', {}, 'Qualité de toutes les filles'), camembert(L.repartition(toutes), { taille: 170 }), legendeNiveaux()),
+      carte(lien('🎯 Sélection de la saison', '#/selection', 'principal')),
       carte(h('h2', {}, `Classement des mères (${l.length})`), h('p', { class: 'discret' }, 'Triées par score moyen de leurs filles. Touchez une mère pour son camembert et le détail.'),
         table(['Mère', 'Filles', 'Éval.', 'Score', 'Qualité des filles', 'Miel kg', 'Douceur', 'Varroa'], l.map(m => [h('a', { href: '#/lignees/' + m.q.id }, R.libelle(m.q)), m.s.filles, m.s.evaluees, m.s.score ?? '—', pile(L.repartition(m.d)), virg(m.s.kg), virg(m.s.douceur), virg(m.s.varroa)])))]
     : carte(h('p', {}, 'Aucune mère n’a encore de filles enregistrées. Choisissez la mère dans la fiche de chaque reine (Reines → fiche → Modifier), ou créez les reines d’un lot d’élevage : elles gardent leur mère.'), lien('Voir les reines', '#/reines', 'principal'))];
